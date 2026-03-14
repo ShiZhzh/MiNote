@@ -344,24 +344,24 @@ public class WorkingNote {
 
     public interface NoteSettingChangedListener {
         /**
-         * Called when the background color of current note has just changed
+         * 当当前笔记的背景颜色刚刚改变时调用
          */
         void onBackgroundColorChanged();
 
         /**
-         * Called when user set clock
+         * 当用户设置时钟时调用
          */
         void onClockAlertChanged(long date, boolean set);
 
         /**
-         * Call when user create note from widget
+         * 当用户从小组件创建笔记时调用
          */
         void onWidgetChanged();
 
         /**
-         * Call when switch between check list mode and normal mode
-         * @param oldMode is previous mode before change
-         * @param newMode is new mode
+         * 在切换检查列表模式和普通模式时调用
+         * @param oldMode 是更改前的模式
+         * @param newMode 是新的模式
          */
         void onCheckListModeChanged(int oldMode, int newMode);
     }
