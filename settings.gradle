@@ -1,0 +1,18 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS) // 显式指定优先使用 settings 仓库
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "miNote"
+include ':app'
