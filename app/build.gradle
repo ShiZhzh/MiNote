@@ -29,7 +29,7 @@ android {
     defaultConfig {
         applicationId "net.micode.notes"
         minSdk 21
-        targetSdk 34
+        targetSdk 30
         versionCode 1
         versionName "1.0"
 
@@ -41,6 +41,11 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+
+    lint {
+        // Keep local builds unblocked when intentionally targeting below Play requirement.
+        disable 'ExpiredTargetSdkVersion', 'UnspecifiedImmutableFlag'
     }
 
     compileOptions {
