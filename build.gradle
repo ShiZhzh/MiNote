@@ -5,7 +5,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.2.2'
+        classpath 'com.android.tools.build:gradle:8.13.2'
         // 如有 Kotlin 插件，添加：
         // classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.20"
     }
