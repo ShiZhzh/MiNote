@@ -23,7 +23,7 @@ apply plugin: 'com.android.application'
 android {
     namespace 'net.micode.notes'
     compileSdk 34
-    buildToolsVersion "34.0.0"
+    buildToolsVersion "35.0.0"
     useLibrary 'org.apache.http.legacy'
 
     defaultConfig {

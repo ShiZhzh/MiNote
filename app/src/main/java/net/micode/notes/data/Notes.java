@@ -16,6 +16,7 @@
 
 package net.micode.notes.data;
 
+//常量和 URI 
 import android.net.Uri;
 public class Notes {
     public static final String AUTHORITY = "micode_notes";

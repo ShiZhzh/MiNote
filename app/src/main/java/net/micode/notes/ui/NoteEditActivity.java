@@ -162,8 +162,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     }
 
     /**
-     * Current activity may be killed when the memory is low. Once it is killed, for another time
-     * user load this activity, we should restore the former state
+     * 当内存不足时，当前活动可能会被终止。一旦被终止，下次
+     * 用户加载此活动时，我们应恢复之前的状态
      */
     @Override
     protected void onRestoreInstanceState(Bundle savedInstanceState) {
@@ -181,8 +181,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
     private boolean initActivityState(Intent intent) {
         /**
-         * If the user specified the {@link Intent#ACTION_VIEW} but not provided with id,
-         * then jump to the NotesListActivity
+         * 如果用户指定了 {@link Intent#ACTION_VIEW} 但未提供 id，
+         * 则跳转到 NotesListActivity
          */
         mWorkingNote = null;
         if (TextUtils.equals(Intent.ACTION_VIEW, intent.getAction())) {
