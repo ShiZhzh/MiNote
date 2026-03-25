@@ -118,6 +118,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         sFontSelectorSelectionMap.put(ResourceParser.TEXT_SUPER, R.id.iv_super_select);
     }
 
+    // 新增：高亮调试日志标签
+    private static final String TAG_HIGHLIGHT = "NoteHighlightDebug";
     private static final String TAG = "NoteEditActivity";
 
     private HeadViewHolder mNoteHeaderHolder;
@@ -139,7 +141,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
     private static final String PREFERENCE_FONT_SIZE = "pref_font_size";
 
-    private static final int SHORTCUT_ICON_TITLE_MAX_LEN = 10;
+    private static final String SHORTCUT_ICON_TITLE_MAX_LEN = "10";
 
     public static final String TAG_CHECKED = String.valueOf('\u221A');
     public static final String TAG_UNCHECKED = String.valueOf('\u25A1');
@@ -162,8 +164,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     }
 
     /**
-     * 当内存不足时，当前活动可能会被终止。一旦被终止，下次
-     * 用户加载此活动时，我们应恢复之前的状态
+     * Current activity may be killed when the memory is low. Once it is killed, for another time
+     * user load this activity, we should restore the former state
      */
     @Override
     protected void onRestoreInstanceState(Bundle savedInstanceState) {
@@ -181,8 +183,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
     private boolean initActivityState(Intent intent) {
         /**
-         * 如果用户指定了 {@link Intent#ACTION_VIEW} 但未提供 id，
-         * 则跳转到 NotesListActivity
+         * If the user specified the {@link Intent#ACTION_VIEW} but not provided with id,
+         * then jump to the NotesListActivity
          */
         mWorkingNote = null;
         if (TextUtils.equals(Intent.ACTION_VIEW, intent.getAction())) {
@@ -194,8 +196,16 @@ public class NoteEditActivity extends Activity implements OnClickListener,
              */
             if (intent.hasExtra(SearchManager.EXTRA_DATA_KEY)) {
                 noteId = Long.parseLong(intent.getStringExtra(SearchManager.EXTRA_DATA_KEY));
+            }
+
+            // 必加：拿到搜索关键词 + 调试日志
+            if (intent.hasExtra(SearchManager.QUERY)) {
+                mUserQuery = intent.getStringExtra(SearchManager.QUERY);
+            } else {
                 mUserQuery = intent.getStringExtra(SearchManager.USER_QUERY);
             }
+            // 新增：打印拿到的关键词
+            Log.d(TAG_HIGHLIGHT, "从Intent拿到的搜索关键词：" + mUserQuery);
 
             if (!DataUtils.visibleInNoteDatabase(getContentResolver(), noteId, Notes.TYPE_NOTE)) {
                 Intent jump = new Intent(this, NotesListActivity.class);
@@ -266,15 +276,29 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     protected void onResume() {
         super.onResume();
         initNoteScreen();
+
+        // 新增：兜底强制调用高亮，确保函数执行
+        Log.d(TAG_HIGHLIGHT, "onResume 兜底调用高亮函数");
+        if (mWorkingNote != null && mWorkingNote.getCheckListMode() != TextNote.MODE_CHECK_LIST) {
+            mNoteEditor.setText(""); // 先清空
+            CharSequence highlighted = getHighlightQueryResult(mWorkingNote.getContent(), mUserQuery);
+            mNoteEditor.setText(highlighted);
+            mNoteEditor.setSelection(mNoteEditor.getText().length());
+        }
     }
 
     private void initNoteScreen() {
         mNoteEditor.setTextAppearance(this, TextAppearanceResources
                 .getTexAppearanceResource(mFontSizeId));
         if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
+            Log.d(TAG_HIGHLIGHT, "进入列表模式，调用switchToListMode");
             switchToListMode(mWorkingNote.getContent());
         } else {
-            mNoteEditor.setText(getHighlightQueryResult(mWorkingNote.getContent(), mUserQuery));
+            // 修复：强制刷新文本 + 日志
+            Log.d(TAG_HIGHLIGHT, "进入普通模式，调用getHighlightQueryResult");
+            mNoteEditor.setText(""); // 先清空
+            CharSequence highlighted = getHighlightQueryResult(mWorkingNote.getContent(), mUserQuery);
+            mNoteEditor.setText(highlighted);
             mNoteEditor.setSelection(mNoteEditor.getText().length());
         }
         for (Integer id : sBgSelectorSelectionMap.keySet()) {
@@ -358,8 +382,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
                 || ev.getX() > (x + view.getWidth())
                 || ev.getY() < y
                 || ev.getY() > (y + view.getHeight())) {
-                    return false;
-                }
+            return false;
+        }
         return true;
     }
 
@@ -418,7 +442,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         }
 
         intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, new int[] {
-            mWorkingNote.getWidgetId()
+                mWorkingNote.getWidgetId()
         });
 
         sendBroadcast(intent);
@@ -430,7 +454,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         if (id == R.id.btn_set_bg_color) {
             mNoteBgColorSelector.setVisibility(View.VISIBLE);
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
-                    -                    View.VISIBLE);
+                    View.VISIBLE);
         } else if (sBgSelectorBtnsMap.containsKey(id)) {
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
                     View.GONE);
@@ -708,19 +732,41 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         mEditTextList.setVisibility(View.VISIBLE);
     }
 
+    // 核心修复：重写高亮函数，增加空值防护、忽略大小写、日志调试
     private Spannable getHighlightQueryResult(String fullText, String userQuery) {
-        SpannableString spannable = new SpannableString(fullText == null ? "" : fullText);
-        if (!TextUtils.isEmpty(userQuery)) {
-            mPattern = Pattern.compile(userQuery);
-            Matcher m = mPattern.matcher(fullText);
-            int start = 0;
-            while (m.find(start)) {
-                spannable.setSpan(
-                        new BackgroundColorSpan(this.getResources().getColor(
-                                R.color.user_query_highlight)), m.start(), m.end(),
-                        Spannable.SPAN_INCLUSIVE_EXCLUSIVE);
-                start = m.end();
+        // 1. 空值防护，避免空指针
+        String text = (fullText == null) ? "" : fullText.trim();
+        String query = (userQuery == null) ? "" : userQuery.trim();
+
+        Log.d(TAG_HIGHLIGHT, "高亮函数执行：文本=" + text + " | 关键词=" + query);
+
+        SpannableString spannable = new SpannableString(text);
+
+        // 2. 关键词非空才执行高亮
+        if (!TextUtils.isEmpty(query) && !TextUtils.isEmpty(text)) {
+            try {
+                // 3. 忽略大小写匹配，支持中文
+                Pattern pattern = Pattern.compile(query, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+                Matcher matcher = pattern.matcher(text);
+
+                int matchCount = 0;
+                // 4. 遍历匹配结果，设置红色高亮
+                while (matcher.find()) {
+                    matchCount++;
+                    spannable.setSpan(
+                            new BackgroundColorSpan(getResources().getColor(R.color.user_query_highlight)),
+                            matcher.start(),
+                            matcher.end(),
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    );
+                }
+                // 5. 打印匹配次数，确认是否命中
+                Log.d(TAG_HIGHLIGHT, "高亮匹配次数：" + matchCount);
+            } catch (Exception e) {
+                Log.e(TAG_HIGHLIGHT, "高亮匹配失败：" + e.getMessage());
             }
+        } else {
+            Log.d(TAG_HIGHLIGHT, "关键词或文本为空，跳过高亮");
         }
         return spannable;
     }
@@ -752,6 +798,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
         edit.setOnTextViewChangeListener(this);
         edit.setIndex(index);
+        // 修复：列表项强制调用高亮 + 日志
+        Log.d(TAG_HIGHLIGHT, "列表项调用高亮：文本=" + item + " | 关键词=" + mUserQuery);
         edit.setText(getHighlightQueryResult(item, mUserQuery));
         return view;
     }
@@ -776,7 +824,11 @@ public class NoteEditActivity extends Activity implements OnClickListener,
                 mWorkingNote.setWorkingText(mWorkingNote.getContent().replace(TAG_UNCHECKED + " ",
                         ""));
             }
-            mNoteEditor.setText(getHighlightQueryResult(mWorkingNote.getContent(), mUserQuery));
+            // 修复：切换模式时强制调用高亮 + 日志
+            Log.d(TAG_HIGHLIGHT, "切换回普通模式，调用高亮函数");
+            mNoteEditor.setText("");
+            CharSequence highlighted = getHighlightQueryResult(mWorkingNote.getContent(), mUserQuery);
+            mNoteEditor.setText(highlighted);
             mEditTextList.setVisibility(View.GONE);
             mNoteEditor.setVisibility(View.VISIBLE);
         }
@@ -859,8 +911,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     private String makeShortcutIconTitle(String content) {
         content = content.replace(TAG_CHECKED, "");
         content = content.replace(TAG_UNCHECKED, "");
-        return content.length() > SHORTCUT_ICON_TITLE_MAX_LEN ? content.substring(0,
-                SHORTCUT_ICON_TITLE_MAX_LEN) : content;
+        return content.length() > Integer.parseInt(SHORTCUT_ICON_TITLE_MAX_LEN) ? content.substring(0,
+                Integer.parseInt(SHORTCUT_ICON_TITLE_MAX_LEN)) : content;
     }
 
     private void showToast(int resId) {
@@ -870,9 +922,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     private void showToast(int resId, int duration) {
         Toast.makeText(this, resId, duration).show();
     }
-    
 
     public void OnOpenMenu(View view) {
-		openOptionsMenu();
-	}
+        openOptionsMenu();
+    }
 }

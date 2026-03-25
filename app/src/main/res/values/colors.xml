@@ -16,5 +16,6 @@
 -->
 
 <resources>
-    <color name="user_query_highlight">#335b5b5b</color>
+    <!-- 替换成纯红，彻底排除颜色透明问题 -->
+    <color name="user_query_highlight">#FFFF0006</color>
 </resources>

@@ -39,10 +39,10 @@ public class Note {
     private NoteData mNoteData;
     private static final String TAG = "Note";
     /**
-     * 为向数据库添加新笔记创建一个新的笔记ID
+     * Create a new note id for adding a new note to databases
      */
     public static synchronized long getNewNoteId(Context context, long folderId) {
-        // 在数据库中创建新笔记
+        // Create a new note in the database
         ContentValues values = new ContentValues();
         long createdTime = System.currentTimeMillis();
         values.put(NoteColumns.CREATED_DATE, createdTime);
@@ -110,9 +110,9 @@ public class Note {
         }
 
         /**
-         * 理论上，一旦数据发生变化，笔记应该在 {@link NoteColumns#LOCAL_MODIFIED} 和
-         * {@link NoteColumns#MODIFIED_DATE} 上更新。但为了数据安全，即使更新笔记失败，我们也会更新
-         * 笔记数据信息
+         * In theory, once data changed, the note should be updated on {@link NoteColumns#LOCAL_MODIFIED} and
+         * {@link NoteColumns#MODIFIED_DATE}. For data safety, though update note fails, we also update the
+         * note data info
          */
         if (context.getContentResolver().update(
                 ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, noteId), mNoteDiffValues, null,
