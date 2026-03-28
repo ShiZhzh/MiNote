@@ -33,11 +33,23 @@ import net.micode.notes.data.Notes.TextNote;
 
 import java.util.ArrayList;
 
-
+/**
+ * 便签数据写入模型。
+ *
+ * 职责：
+ * 1. 暂存 note 主表字段的增量变更（mNoteDiffValues）；
+ * 2. 暂存 data 子表（文本/通话）字段的增量变更；
+ * 3. 在 save 阶段将变更一次性同步到 ContentProvider。
+ *
+ * 说明：该类不负责 UI，仅负责“变更收集 + 持久化”。
+ */
 public class Note {
+    // note 主表字段增量（例如背景色、父目录、修改时间等）。
     private ContentValues mNoteDiffValues;
+    // data 子表变更封装（文本数据、通话数据）。
     private NoteData mNoteData;
     private static final String TAG = "Note";
+
     /**
      * Create a new note id for adding a new note to databases
      */
@@ -70,36 +82,64 @@ public class Note {
         mNoteData = new NoteData();
     }
 
+    /**
+     * 设置 note 主表字段，并自动标记本地已修改。
+     */
     public void setNoteValue(String key, String value) {
         mNoteDiffValues.put(key, value);
         mNoteDiffValues.put(NoteColumns.LOCAL_MODIFIED, 1);
         mNoteDiffValues.put(NoteColumns.MODIFIED_DATE, System.currentTimeMillis());
     }
 
+    /**
+     * 设置文本数据字段（写入 data 表）。
+     */
     public void setTextData(String key, String value) {
         mNoteData.setTextData(key, value);
     }
 
+    /**
+     * 记录文本数据在 data 表中的行 id。
+     */
     public void setTextDataId(long id) {
         mNoteData.setTextDataId(id);
     }
 
+    /**
+     * 获取文本数据行 id。
+     */
     public long getTextDataId() {
         return mNoteData.mTextDataId;
     }
 
+    /**
+     * 记录通话数据在 data 表中的行 id。
+     */
     public void setCallDataId(long id) {
         mNoteData.setCallDataId(id);
     }
 
+    /**
+     * 设置通话数据字段（写入 data 表）。
+     */
     public void setCallData(String key, String value) {
         mNoteData.setCallData(key, value);
     }
 
+    /**
+     * 是否存在未落库的本地变更。
+     */
     public boolean isLocalModified() {
         return mNoteDiffValues.size() > 0 || mNoteData.isLocalModified();
     }
 
+    /**
+     * 将当前变更同步到数据库。
+     * 同步顺序：
+     * 1. 先同步 note 主表；
+     * 2. 再同步 data 子表；
+     * 3. 任一关键步骤失败则返回 false。
+     */
     public boolean syncNote(Context context, long noteId) {
         if (noteId <= 0) {
             throw new IllegalArgumentException("Wrong note id:" + noteId);
@@ -130,6 +170,14 @@ public class Note {
         return true;
     }
 
+    /**
+     * data 子表增量数据封装。
+     *
+     * 设计要点：
+     * 1. 文本与通话数据分别维护 id 与 ContentValues；
+     * 2. id=0 代表尚未插入，需要走 insert；
+     * 3. id>0 代表已存在，后续走 update。
+     */
     private class NoteData {
         private long mTextDataId;
 
@@ -148,10 +196,16 @@ public class Note {
             mCallDataId = 0;
         }
 
+        /**
+         * 判断 data 子表是否有待同步变更。
+         */
         boolean isLocalModified() {
             return mTextDataValues.size() > 0 || mCallDataValues.size() > 0;
         }
 
+        /**
+         * 设置文本数据 id，必须为正数。
+         */
         void setTextDataId(long id) {
             if(id <= 0) {
                 throw new IllegalArgumentException("Text data id should larger than 0");
@@ -159,6 +213,9 @@ public class Note {
             mTextDataId = id;
         }
 
+        /**
+         * 设置通话数据 id，必须为正数。
+         */
         void setCallDataId(long id) {
             if (id <= 0) {
                 throw new IllegalArgumentException("Call data id should larger than 0");
@@ -166,18 +223,32 @@ public class Note {
             mCallDataId = id;
         }
 
+        /**
+         * 设置通话数据字段，并同步标记 note 主表修改状态。
+         */
         void setCallData(String key, String value) {
             mCallDataValues.put(key, value);
             mNoteDiffValues.put(NoteColumns.LOCAL_MODIFIED, 1);
             mNoteDiffValues.put(NoteColumns.MODIFIED_DATE, System.currentTimeMillis());
         }
 
+        /**
+         * 设置文本数据字段，并同步标记 note 主表修改状态。
+         */
         void setTextData(String key, String value) {
             mTextDataValues.put(key, value);
             mNoteDiffValues.put(NoteColumns.LOCAL_MODIFIED, 1);
             mNoteDiffValues.put(NoteColumns.MODIFIED_DATE, System.currentTimeMillis());
         }
 
+        /**
+         * 将 data 变更写入 ContentResolver。
+         *
+         * 行为说明：
+         * 1. 若数据尚未存在（id=0）则立即 insert；
+         * 2. 若数据已存在（id>0）则收集 update 操作并通过 applyBatch 执行；
+         * 3. 写入后会清空对应的增量缓存。
+         */
         Uri pushIntoContentResolver(Context context, long noteId) {
             /**
              * Check for safety

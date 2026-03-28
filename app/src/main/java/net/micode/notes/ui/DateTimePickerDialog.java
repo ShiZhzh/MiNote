@@ -29,6 +29,10 @@ import android.content.DialogInterface.OnClickListener;
 import android.text.format.DateFormat;
 import android.text.format.DateUtils;
 
+/**
+ * 日期时间选择对话框。
+ * 内部封装 DateTimePicker，并在用户确认后回传时间戳。
+ */
 public class DateTimePickerDialog extends AlertDialog implements OnClickListener {
 
     private Calendar mDate = Calendar.getInstance();
@@ -37,6 +41,7 @@ public class DateTimePickerDialog extends AlertDialog implements OnClickListener
     private DateTimePicker mDateTimePicker;
 
     public interface OnDateTimeSetListener {
+        // 点击“确定”后回调最终选择的时间。
         void OnDateTimeSet(AlertDialog dialog, long date);
     }
 

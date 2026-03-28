@@ -29,6 +29,10 @@ import net.micode.notes.data.Notes;
 import net.micode.notes.data.Notes.NoteColumns;
 
 
+/**
+ * 文件夹选择列表适配器。
+ * 主要用于“移动便签到文件夹”弹窗中的目标文件夹展示。
+ */
 public class FoldersListAdapter extends CursorAdapter {
     public static final String [] PROJECTION = {
         NoteColumns.ID,

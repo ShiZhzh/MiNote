@@ -16,8 +16,15 @@
 
 package net.micode.notes.tool;
 
+/**
+ * GTask 同步字段常量定义。
+ *
+ * 该类集中维护与云端任务接口交互时使用的 JSON key、动作类型、
+ * 以及 MIUI 便签在同步过程中使用的特殊目录与元数据命名。
+ */
 public class GTaskStringUtils {
 
+    // action 相关字段。
     public final static String GTASK_JSON_ACTION_ID = "action_id";
 
     public final static String GTASK_JSON_ACTION_LIST = "action_list";
@@ -32,6 +39,7 @@ public class GTaskStringUtils {
 
     public final static String GTASK_JSON_ACTION_TYPE_UPDATE = "update";
 
+    // 通用实体字段。
     public final static String GTASK_JSON_CREATOR_ID = "creator_id";
 
     public final static String GTASK_JSON_CHILD_ENTITY = "child_entity";
@@ -94,6 +102,7 @@ public class GTaskStringUtils {
 
     public final static String GTASK_JSON_USER = "user";
 
+    // MIUI 便签同步目录命名。
     public final static String MIUI_FOLDER_PREFFIX = "[MIUI_Notes]";
 
     public final static String FOLDER_DEFAULT = "Default";
@@ -102,6 +111,7 @@ public class GTaskStringUtils {
 
     public final static String FOLDER_META = "METADATA";
 
+    // 元数据头部 key 定义。
     public final static String META_HEAD_GTASK_ID = "meta_gid";
 
     public final static String META_HEAD_NOTE = "meta_note";

@@ -22,8 +22,15 @@ import android.preference.PreferenceManager;
 import net.micode.notes.R;
 import net.micode.notes.ui.NotesPreferenceActivity;
 
+/**
+ * 资源映射工具类。
+ *
+ * 将业务维度（颜色 id、字号 id、挂件类型）映射到具体资源（drawable/style），
+ * 以便 UI 层通过统一入口获取资源。
+ */
 public class ResourceParser {
 
+    // 便签颜色枚举值（与资源数组下标一一对应）。
     public static final int YELLOW           = 0;
     public static final int BLUE             = 1;
     public static final int WHITE            = 2;
@@ -32,6 +39,7 @@ public class ResourceParser {
 
     public static final int BG_DEFAULT_COLOR = YELLOW;
 
+    // 字号枚举值（与文字样式数组下标一一对应）。
     public static final int TEXT_SMALL       = 0;
     public static final int TEXT_MEDIUM      = 1;
     public static final int TEXT_LARGE       = 2;
@@ -39,6 +47,9 @@ public class ResourceParser {
 
     public static final int BG_DEFAULT_FONT_SIZE = TEXT_MEDIUM;
 
+    /**
+     * 编辑页背景资源映射。
+     */
     public static class NoteBgResources {
         private final static int [] BG_EDIT_RESOURCES = new int [] {
             R.drawable.edit_yellow,
@@ -56,15 +67,25 @@ public class ResourceParser {
             R.drawable.edit_title_red
         };
 
+        /**
+         * 获取编辑页主体背景资源。
+         */
         public static int getNoteBgResource(int id) {
             return BG_EDIT_RESOURCES[id];
         }
 
+        /**
+         * 获取编辑页标题栏背景资源。
+         */
         public static int getNoteTitleBgResource(int id) {
             return BG_EDIT_TITLE_RESOURCES[id];
         }
     }
 
+    /**
+     * 获取默认背景色。
+     * 若用户开启“随机背景”偏好，则随机返回一种颜色；否则使用默认黄。
+     */
     public static int getDefaultBgId(Context context) {
         if (PreferenceManager.getDefaultSharedPreferences(context).getBoolean(
                 NotesPreferenceActivity.PREFERENCE_SET_BG_COLOR_KEY, false)) {
@@ -74,6 +95,10 @@ public class ResourceParser {
         }
     }
 
+    /**
+     * 列表页便签项背景资源映射。
+     * 按“首项/中间项/末项/单项”提供不同圆角形态。
+     */
     public static class NoteItemBgResources {
         private final static int [] BG_FIRST_RESOURCES = new int [] {
             R.drawable.list_yellow_up,
@@ -107,27 +132,35 @@ public class ResourceParser {
             R.drawable.list_red_single
         };
 
+        /** 获取分组首项背景。 */
         public static int getNoteBgFirstRes(int id) {
             return BG_FIRST_RESOURCES[id];
         }
 
+        /** 获取分组末项背景。 */
         public static int getNoteBgLastRes(int id) {
             return BG_LAST_RESOURCES[id];
         }
 
+        /** 获取单项背景。 */
         public static int getNoteBgSingleRes(int id) {
             return BG_SINGLE_RESOURCES[id];
         }
 
+        /** 获取分组中间项背景。 */
         public static int getNoteBgNormalRes(int id) {
             return BG_NORMAL_RESOURCES[id];
         }
 
+        /** 获取文件夹项背景。 */
         public static int getFolderBgRes() {
             return R.drawable.list_folder;
         }
     }
 
+    /**
+     * 桌面挂件背景资源映射。
+     */
     public static class WidgetBgResources {
         private final static int [] BG_2X_RESOURCES = new int [] {
             R.drawable.widget_2x_yellow,
@@ -137,6 +170,7 @@ public class ResourceParser {
             R.drawable.widget_2x_red,
         };
 
+        /** 获取 2x 挂件背景。 */
         public static int getWidget2xBgResource(int id) {
             return BG_2X_RESOURCES[id];
         }
@@ -149,11 +183,15 @@ public class ResourceParser {
             R.drawable.widget_4x_red
         };
 
+        /** 获取 4x 挂件背景。 */
         public static int getWidget4xBgResource(int id) {
             return BG_4X_RESOURCES[id];
         }
     }
 
+    /**
+     * 文字外观资源映射。
+     */
     public static class TextAppearanceResources {
         private final static int [] TEXTAPPEARANCE_RESOURCES = new int [] {
             R.style.TextAppearanceNormal,
@@ -162,6 +200,9 @@ public class ResourceParser {
             R.style.TextAppearanceSuper
         };
 
+        /**
+         * 根据字号 id 获取文字样式资源。
+         */
         public static int getTexAppearanceResource(int id) {
             /**
              * HACKME: Fix bug of store the resource id in shared preference.
@@ -174,6 +215,9 @@ public class ResourceParser {
             return TEXTAPPEARANCE_RESOURCES[id];
         }
 
+        /**
+         * 返回可用字号样式数量。
+         */
         public static int getResourcesSize() {
             return TEXTAPPEARANCE_RESOURCES.length;
         }

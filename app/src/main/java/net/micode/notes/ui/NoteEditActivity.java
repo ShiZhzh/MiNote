@@ -72,6 +72,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 
+/**
+ * 便签编辑页。
+ *
+ * 负责：
+ * 1. 新建/打开便签并加载编辑状态；
+ * 2. 普通文本模式与清单模式切换；
+ * 3. 提醒、分享、桌面挂件、背景和字号设置；
+ * 4. 搜索关键词高亮展示与保存落库。
+ */
 public class NoteEditActivity extends Activity implements OnClickListener,
         NoteSettingChangedListener, OnTextViewChangeListener {
     private class HeadViewHolder {

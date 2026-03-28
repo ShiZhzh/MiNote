@@ -27,6 +27,10 @@ import android.widget.PopupMenu.OnMenuItemClickListener;
 
 import net.micode.notes.R;
 
+/**
+ * 按钮触发的下拉菜单封装。
+ * 对 PopupMenu 做了轻量包装，便于复用在标题栏选择场景。
+ */
 public class DropdownMenu {
     private Button mButton;
     private PopupMenu mPopupMenu;

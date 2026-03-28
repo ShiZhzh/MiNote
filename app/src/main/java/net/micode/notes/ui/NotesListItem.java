@@ -30,6 +30,10 @@ import net.micode.notes.tool.DataUtils;
 import net.micode.notes.tool.ResourceParser.NoteItemBgResources;
 
 
+/**
+ * 便签列表项视图。
+ * 负责根据 NoteItemData 渲染标题、时间、提醒图标、通话姓名及背景样式。
+ */
 public class NotesListItem extends LinearLayout {
     private ImageView mAlert;
     private TextView mTitle;

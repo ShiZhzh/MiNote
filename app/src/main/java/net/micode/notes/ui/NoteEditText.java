@@ -37,6 +37,14 @@ import net.micode.notes.R;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * 便签编辑输入框增强控件。
+ *
+ * 提供：
+ * 1. 回车拆分行、退格合并行；
+ * 2. 超链接上下文菜单快捷跳转；
+ * 3. 焦点变化触发外部行状态更新。
+ */
 public class NoteEditText extends EditText {
     private static final String TAG = "NoteEditText";
     private int mIndex;

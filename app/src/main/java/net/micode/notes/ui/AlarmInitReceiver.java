@@ -28,6 +28,11 @@ import net.micode.notes.data.Notes;
 import net.micode.notes.data.Notes.NoteColumns;
 
 
+/**
+ * 开机/初始化时的提醒恢复接收器。
+ *
+ * 用途：扫描数据库中未来的提醒时间，并重新向 AlarmManager 注册闹钟。
+ */
 public class AlarmInitReceiver extends BroadcastReceiver {
 
     private static final String [] PROJECTION = new String [] {

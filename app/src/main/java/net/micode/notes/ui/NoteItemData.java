@@ -26,6 +26,12 @@ import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.tool.DataUtils;
 
 
+/**
+ * 列表项数据模型。
+ *
+ * 将 Cursor 当前行解析为强类型对象，并补充展示所需的派生信息：
+ * 例如通话人名称、分组首尾位置、是否跟随文件夹等。
+ */
 public class NoteItemData {
     static final String [] PROJECTION = new String [] {
         NoteColumns.ID,
@@ -76,6 +82,9 @@ public class NoteItemData {
     private boolean mIsOneNoteFollowingFolder;
     private boolean mIsMultiNotesFollowingFolder;
 
+    /**
+     * 基于当前游标行构造展示模型。
+     */
     public NoteItemData(Context context, Cursor cursor) {
         mId = cursor.getLong(ID_COLUMN);
         mAlertDate = cursor.getLong(ALERTED_DATE_COLUMN);
@@ -109,6 +118,9 @@ public class NoteItemData {
         checkPostion(cursor);
     }
 
+    /**
+     * 计算当前条目在列表中的位置关系，用于决定背景样式。
+     */
     private void checkPostion(Cursor cursor) {
         mIsLastItem = cursor.isLast() ? true : false;
         mIsFirstItem = cursor.isFirst() ? true : false;
