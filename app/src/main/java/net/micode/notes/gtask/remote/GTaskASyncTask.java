@@ -18,17 +18,21 @@
 package net.micode.notes.gtask.remote;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.AsyncTask;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
 
 import net.micode.notes.R;
 import net.micode.notes.ui.NotesListActivity;
 import net.micode.notes.ui.NotesPreferenceActivity;
 
 
+@SuppressWarnings("deprecation")
 public class GTaskASyncTask extends AsyncTask<Void, String, Integer> {
 
     private static int GTASK_SYNC_NOTIFICATION_ID = 5234235;
@@ -64,23 +68,40 @@ public class GTaskASyncTask extends AsyncTask<Void, String, Integer> {
     }
 
     private void showNotification(int tickerId, String content) {
-        Notification notification = new Notification(R.drawable.notification, mContext
-                .getString(tickerId), System.currentTimeMillis());
-        notification.defaults = Notification.DEFAULT_LIGHTS;
-        notification.flags = Notification.FLAG_AUTO_CANCEL;
+        // 创建通知渠道（Android 8.0+需要）
+        String channelId = "gtask_sync_channel";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    channelId,
+                    mContext.getString(R.string.app_name),
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            channel.setDescription("Google Task同步通知");
+            mNotifiManager.createNotificationChannel(channel);
+        }
+        
         PendingIntent pendingIntent;
         if (tickerId != R.string.ticker_success) {
             pendingIntent = PendingIntent.getActivity(mContext, 0, new Intent(mContext,
-                    NotesPreferenceActivity.class), 0);
+                    NotesPreferenceActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         } else {
             pendingIntent = PendingIntent.getActivity(mContext, 0, new Intent(mContext,
-                    NotesListActivity.class), 0);
+                    NotesListActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         }
-//        notification.setLatestEventInfo(mContext, mContext.getString(R.string.app_name), content,
-//                pendingIntent);
-        notification.contentIntent = pendingIntent;
-        mNotifiManager.notify(GTASK_SYNC_NOTIFICATION_ID, notification);
+        
+        // 使用NotificationCompat构建通知，兼容所有Android版本
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(mContext, channelId)
+                .setSmallIcon(R.drawable.notification)
+                .setContentTitle(mContext.getString(R.string.app_name))
+                .setContentText(content)
+                .setTicker(mContext.getString(tickerId))
+                .setWhen(System.currentTimeMillis())
+                .setDefaults(Notification.DEFAULT_LIGHTS)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent);
+        
+        mNotifiManager.notify(GTASK_SYNC_NOTIFICATION_ID, builder.build());
     }
 
     @Override

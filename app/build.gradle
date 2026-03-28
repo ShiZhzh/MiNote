@@ -24,12 +24,13 @@ android {
     namespace 'net.micode.notes'
     compileSdk 34
     buildToolsVersion "35.0.0"
+    
     useLibrary 'org.apache.http.legacy'
 
     defaultConfig {
         applicationId "net.micode.notes"
         minSdk 21
-        targetSdk 30
+        targetSdk 34
         versionCode 1
         versionName "1.0"
 
@@ -52,12 +53,18 @@ android {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
+    
+    // 抑制过时API警告
+    tasks.withType(JavaCompile) {
+        options.compilerArgs << "-Xlint:-deprecation"
+    }
 }
 
 dependencies {
     implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
+    implementation 'org.apache.httpcomponents:httpclient-android:4.3.5.1'
 
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'

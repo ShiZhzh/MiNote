@@ -311,10 +311,19 @@ public class BackupUtils {
 
     /**
      * Generate the text file to store imported data
+     * Updated for Android 10+ compatibility
      */
     private static File generateFileMountedOnSDcard(Context context, int filePathResId, int fileNameFormatResId) {
+        // Use app's external files directory for Android 10+ compatibility
+        File externalDir = context.getExternalFilesDir(null);
+        if (externalDir == null) {
+            Log.e(TAG, "External storage not available");
+            return null;
+        }
+        
         StringBuilder sb = new StringBuilder();
-        sb.append(Environment.getExternalStorageDirectory());
+        sb.append(externalDir.getAbsolutePath());
+        sb.append(File.separator);
         sb.append(context.getString(filePathResId));
         File filedir = new File(sb.toString());
         sb.append(context.getString(
@@ -325,7 +334,7 @@ public class BackupUtils {
 
         try {
             if (!filedir.exists()) {
-                filedir.mkdir();
+                filedir.mkdirs();
             }
             if (!file.exists()) {
                 file.createNewFile();

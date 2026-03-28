@@ -11,8 +11,8 @@ package net.micode.notes.ui;
 // ==================== Android系统类导入 ====================
 
 // Android内置的菜单资源（这里其实没用到，因为后面用的是自定义菜单）
-import android.R.menu;
 // Activity是Android四大组件之一，是所有界面的基类
+import android.annotation.SuppressLint;
 import android.app.Activity;
 // 对话框，用于显示提示、确认等信息
 import android.app.AlertDialog;
@@ -78,6 +78,7 @@ import android.view.View.OnClickListener;
 // 上下文菜单创建监听器
 import android.view.View.OnCreateContextMenuListener;
 // 触摸监听器
+import android.view.ViewGroup;
 import android.view.View.OnTouchListener;
 // 输入法管理器，用于控制软键盘
 import android.view.inputmethod.InputMethodManager;
@@ -103,7 +104,9 @@ import android.widget.Toast;
 // ==================== 项目内部类导入 ====================
 
 // R文件，包含所有资源的引用（布局、图片、字符串等）
-import net.micode.notes.R;
+        import androidx.annotation.NonNull;
+
+        import net.micode.notes.R;
 // 数据模型类，定义数据库表结构和常量
 import net.micode.notes.data.Notes;
 // 便签表的列定义
@@ -137,6 +140,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 // HashSet集合，用于存储不重复的元素
 import java.util.HashSet;
+// 弱引用，用于避免内存泄漏
+import java.lang.ref.WeakReference;
 
 /**
  * 便签列表活动 - 应用的主界面
@@ -296,11 +301,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         // 初始化所有资源（控件、监听器等）
         initResources();
 
-        /**
-         * 首次使用引导：插入欢迎便签
-         * 当用户第一次打开应用时，自动创建一条介绍性的便签
-         * 帮助用户了解应用功能
-         */
         setAppInfoFromRawRes();
     }
 
@@ -385,15 +385,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                 }
             }
 
-            /**
-             * 创建空便签对象
-             * 参数说明：
-             * - this: 上下文
-             * - Notes.ID_ROOT_FOLDER: 父文件夹ID（根目录）
-             * - AppWidgetManager.INVALID_APPWIDGET_ID: 无关联小部件
-             * - Notes.TYPE_WIDGET_INVALIDE: 小部件类型无效
-             * - ResourceParser.RED: 背景颜色红色
-             */
             WorkingNote note = WorkingNote.createEmptyNote(this, Notes.ID_ROOT_FOLDER,
                     AppWidgetManager.INVALID_APPWIDGET_ID, Notes.TYPE_WIDGET_INVALIDE,
                     ResourceParser.RED);
@@ -430,6 +421,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * 初始化所有资源
      * 这是核心的初始化方法，设置所有控件和监听器
      */
+    @SuppressLint("ClickableViewAccessibility")
     private void initResources() {
         // 获取内容解析器，这是操作数据库的入口
         mContentResolver = this.getContentResolver();
@@ -556,9 +548,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         /** 菜单对象 */
         private Menu menu;
 
-        /** "移动"菜单项 */
-        private MenuItem mMoveMenu;
-
         /**
          * 创建操作模式时调用
          * 初始化多选操作栏的UI和监听器
@@ -579,13 +568,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             menu.findItem(R.id.delete).setOnMenuItemClickListener(this);
 
             // 获取"移动"菜单项
-            mMoveMenu = menu.findItem(R.id.move);
+            MenuItem mMoveMenu = menu.findItem(R.id.move);
 
-            /**
-             * 判断是否需要显示"移动"按钮：
-             * 1. 如果在通话记录文件夹，不能移动
-             * 2. 如果没有其他用户文件夹，不能移动
-             */
             if (mFocusNoteDataItem.getParentId() == Notes.ID_CALL_RECORD_FOLDER
                     || DataUtils.getUserFolderCount(mContentResolver) == 0) {
                 mMoveMenu.setVisible(false);  // 隐藏移动按钮
@@ -609,10 +593,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mMenuSet.setVisibility(View.GONE);
             mAddNewNote.setVisibility(View.GONE);
 
-            /**
-             * 设置自定义视图：下拉菜单
-             * 用于显示"全选/取消全选"功能
-             */
             // 加载自定义布局
             View customView = LayoutInflater.from(NotesListActivity.this).inflate(
                     R.layout.note_list_dropdown_menu, null);
@@ -680,52 +660,90 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
         /**
          * 操作栏菜单项被点击时调用
-         * 这里不直接使用，而是通过setOnMenuItemClickListener单独设置监听
+         * 这里调用现有的onMenuItemClick方法处理
          */
+        @Override
         public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
-            return false;
+            // 调用现有的onMenuItemClick方法处理菜单项点击
+            return onMenuItemClick(item);
         }
 
         /**
-         * 销毁操作模式时调用
-         * 退出多选模式时恢复界面状态
+         * 操作栏菜单项被点击时调用
+         * 这里不直接使用，而是通过setOnMenuItemClickListener单独设置监听
          */
+        @Override
         public void onDestroyActionMode(ActionMode mode) {
-            // 退出多选模式
-            mNotesListAdapter.setChoiceMode(false);
+            Log.d(TAG, "onDestroyActionMode 彻底清理");
 
-            // 清除所有选中状态
+            // 清空引用
+            mActionMode = null;
+
+            // 重置列表
             mNotesListView.clearChoices();
-            // 这两行代码用于刷新ListView的选中状态显示
-            mNotesListView.setItemChecked(0, true);
-            mNotesListView.setItemChecked(0, false);
-
-            // 重新启用长按功能
+            mNotesListView.setChoiceMode(ListView.CHOICE_MODE_NONE);
             mNotesListView.setLongClickable(true);
 
-            // 打印调试信息
-            System.out.println("-----------------onDestroyActionMode------------------");
-
-            // 通知适配器数据变化，刷新界面
+            // 刷新适配器
+            mNotesListAdapter.setChoiceMode(false);
             mNotesListAdapter.notifyDataSetChanged();
 
-            // 恢复新建按钮和设置按钮的显示
-            //mAddNewNote.setVisibility(View.VISIBLE);
-            //mMenuSet.setVisibility(View.VISIBLE);
+            // 恢复按钮
             mMenuSet.setVisibility(View.VISIBLE);
             mAddNewNote.setVisibility(View.VISIBLE);
 
+            // ==============================================
+            // 直接把整个 DecorView 里的 ActionMode 视图 全部销毁
+            // ==============================================
+            ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+            destroyActionModeViews(decor);
+
+            // 刷新列表，清除选中样式
+            mNotesListView.clearChoices();
+            mNotesListView.invalidateViews();
+        }
+
+        // 递归暴力删除所有 ActionMode 视图
+        private void destroyActionModeViews(ViewGroup parent) {
+            for (int i = parent.getChildCount() - 1; i >= 0; i--) {
+                View child = parent.getChildAt(i);
+                String name = child.getClass().getName();
+
+                if (name.contains("ActionMode")
+                        || name.contains("ActionBarContext")
+                        || name.contains("ActionMenuView")
+                        || name.contains("SplitActionMenuView")) {
+
+                    parent.removeView(child); // 直接移除！
+                } else if (child instanceof ViewGroup) {
+                    destroyActionModeViews((ViewGroup) child);
+                }
+            }
+        }
+        /**
+         * 递归删除所有残留的 ActionMode/ActionBarContextView
+         */
+        private void removeActionModeViewRecursive(ViewGroup parent) {
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View child = parent.getChildAt(i);
+                String clsName = child.getClass().getSimpleName();
+
+                if (clsName.contains("ActionMode") || clsName.contains("ActionBarContext")) {
+                    parent.removeView(child);
+                    i--; // 删除后索引前移
+                } else if (child instanceof ViewGroup) {
+                    removeActionModeViewRecursive((ViewGroup) child);
+                }
+            }
         }
 
         /**
-         * 主动结束操作模式
-         * 供外部调用，如批量操作完成后
+         * 外部调用：安全退出多选模式
          */
         public void finishActionMode() {
-            mActionMode.finish();  // 结束操作模式
-            mActionMode = null;    // 清空引用
-            mNotesListAdapter.setChoiceMode(false);  // 退出多选模式
-            mNotesListView.setLongClickable(true);   // 恢复长按
+            if (mActionMode != null) {
+                mActionMode.finish();
+            }
         }
 
         /**
@@ -751,7 +769,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
          * @param item 被点击的菜单项
          * @return true表示已处理
          */
-        public boolean onMenuItemClick(MenuItem item) {
+        @SuppressLint("NonConstantResourceId")
+        public boolean onMenuItemClick(@NonNull MenuItem item) {
             // 检查是否有选中项，如果没有则提示
             if (mNotesListAdapter.getSelectedCount() == 0) {
                 Toast.makeText(NotesListActivity.this,
@@ -801,11 +820,11 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     /**
      * "新建便签"按钮的触摸监听器
-     *
+     * <p>
      * 特殊功能：处理按钮透明区域的触摸事件穿透
      * 背景：按钮有一个倾斜的透明区域，点击该区域应该触发后面的列表滚动
      * 而不是新建便签
-     *
+     * <p>
      * 这是一个UI设计师的特殊需求，通过数学公式计算透明区域
      */
     private class NewNoteOnTouchListener implements OnTouchListener {
@@ -922,17 +941,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                 ? ROOT_FOLDER_SELECTION
                 : NORMAL_SELECTION;
 
-        /**
-         * 启动异步查询
-         * 参数说明：
-         * 1. token: 查询令牌，用于区分不同查询
-         * 2. cookie: 额外数据，这里不需要
-         * 3. uri: 查询的数据URI（便签内容URI）
-         * 4. projection: 要查询的列
-         * 5. selection: WHERE条件
-         * 6. selectionArgs: 条件参数值
-         * 7. orderBy: 排序方式（类型降序，修改日期降序）
-         */
         mBackgroundQueryHandler.startQuery(
                 FOLDER_NOTE_LIST_QUERY_TOKEN,  // 令牌
                 null,                          // cookie
@@ -951,6 +959,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * 继承AsyncQueryHandler，在后台线程执行数据库查询
      * 避免在主线程执行耗时操作导致界面卡顿（ANR）
      */
+    @SuppressLint("HandlerLeak")
     private final class BackgroundQueryHandler extends AsyncQueryHandler {
 
         /**
@@ -1012,13 +1021,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         // 设置适配器和点击监听器
         builder.setAdapter(adapter, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface dialog, int which) {
-                /**
-                 * 执行批量移动操作
-                 * 参数：
-                 * 1. 内容解析器
-                 * 2. 选中的便签ID集合
-                 * 3. 目标文件夹ID
-                 */
                 DataUtils.batchMoveToFolder(
                         mContentResolver,
                         mNotesListAdapter.getSelectedItemIds(),  // 选中的便签
@@ -1065,69 +1067,102 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * 批量删除便签
      * 使用AsyncTask在后台执行，避免阻塞主线程
      */
+    @SuppressWarnings("deprecation")
     private void batchDelete() {
         // 创建异步任务
-        new AsyncTask<Void, Void, HashSet<AppWidgetAttribute>>() {
+        new BatchDeleteAsyncTask(this).execute();
+    }
 
-            /**
-             * 后台执行（在子线程运行）
-             * 执行耗时操作：数据库删除
-             *
-             * @param unused 无参数
-             * @return 被删除便签关联的小部件集合
-             */
-            protected HashSet<AppWidgetAttribute> doInBackground(Void... unused) {
-                // 获取选中便签关联的桌面小部件
-                // 删除后需要更新这些小部件
-                HashSet<AppWidgetAttribute> widgets =
-                        mNotesListAdapter.getSelectedWidget();
+    /**
+     * 静态内部类：批量删除异步任务
+     * 避免非静态内部类导致的内存泄漏
+     */
+    private static class BatchDeleteAsyncTask extends AsyncTask<Void, Void, HashSet<AppWidgetAttribute>> {
+        
+        private final WeakReference<NotesListActivity> activityRef;
+        private final WeakReference<NotesListAdapter> adapterRef;
+        private final WeakReference<ContentResolver> contentResolverRef;
+        private final WeakReference<ModeCallback> modeCallbackRef;
+        
+        BatchDeleteAsyncTask(NotesListActivity activity) {
+            this.activityRef = new WeakReference<>(activity);
+            this.adapterRef = new WeakReference<>(activity.mNotesListAdapter);
+            this.contentResolverRef = new WeakReference<>(activity.mContentResolver);
+            this.modeCallbackRef = new WeakReference<>(activity.mModeCallBack);
+        }
 
-                // 判断是否处于同步模式
-                if (!isSyncMode()) {
-                    // 非同步模式：直接从数据库删除
-                    if (DataUtils.batchDeleteNotes(mContentResolver,
-                            mNotesListAdapter.getSelectedItemIds())) {
-                        // 删除成功（无需特殊处理）
-                    } else {
-                        Log.e(TAG, "Delete notes error, should not happens");
-                    }
+        /**
+         * 后台执行（在子线程运行）
+         * 执行耗时操作：数据库删除
+         *
+         * @param unused 无参数
+         * @return 被删除便签关联的小部件集合
+         */
+        @Override
+        protected HashSet<AppWidgetAttribute> doInBackground(Void... unused) {
+            NotesListActivity activity = activityRef.get();
+            NotesListAdapter adapter = adapterRef.get();
+            ContentResolver contentResolver = contentResolverRef.get();
+            
+            if (activity == null || adapter == null || contentResolver == null) {
+                return null;
+            }
+            
+            // 获取选中便签关联的桌面小部件
+            // 删除后需要更新这些小部件
+            HashSet<AppWidgetAttribute> widgets = adapter.getSelectedWidget();
+
+            // 判断是否处于同步模式
+            if (!activity.isSyncMode()) {
+                // 非同步模式：直接从数据库删除
+                if (DataUtils.batchDeleteNotes(contentResolver,
+                        adapter.getSelectedItemIds())) {
+                    // 删除成功（无需特殊处理）
                 } else {
-                    // 同步模式：将便签移动到回收站文件夹
-                    // 而不是直接删除，以便同步到Google任务
-                    if (!DataUtils.batchMoveToFolder(mContentResolver,
-                            mNotesListAdapter.getSelectedItemIds(),
-                            Notes.ID_TRASH_FOLER)) {  // 回收站文件夹ID
-                        Log.e(TAG, "Move notes to trash folder error, should not happens");
-                    }
+                    Log.e(TAG, "Delete notes error, should not happens");
                 }
-
-                return widgets;  // 返回小部件集合，供onPostExecute使用
+            } else {
+                // 同步模式：将便签移动到回收站文件夹
+                // 而不是直接删除，以便同步到Google任务
+                if (!DataUtils.batchMoveToFolder(contentResolver,
+                        adapter.getSelectedItemIds(),
+                        Notes.ID_TRASH_FOLER)) {  // 回收站文件夹ID
+                    Log.e(TAG, "Move notes to trash folder error, should not happens");
+                }
             }
 
-            /**
-             * 后台任务完成后在主线程调用
-             * 用于更新UI（更新小部件、结束多选模式）
-             *
-             * @param widgets 小部件集合
-             */
-            @Override
-            protected void onPostExecute(HashSet<AppWidgetAttribute> widgets) {
-                // 如果有关联的小部件，需要更新它们
-                if (widgets != null) {
-                    for (AppWidgetAttribute widget : widgets) {
-                        // 检查小部件是否有效
-                        if (widget.widgetId != AppWidgetManager.INVALID_APPWIDGET_ID
-                                && widget.widgetType != Notes.TYPE_WIDGET_INVALIDE) {
-                            // 更新桌面小部件显示
-                            updateWidget(widget.widgetId, widget.widgetType);
-                        }
+            return widgets;  // 返回小部件集合，供onPostExecute使用
+        }
+
+        /**
+         * 后台任务完成后在主线程调用
+         * 用于更新UI（更新小部件、结束多选模式）
+         *
+         * @param widgets 小部件集合
+         */
+        @Override
+        protected void onPostExecute(HashSet<AppWidgetAttribute> widgets) {
+            NotesListActivity activity = activityRef.get();
+            ModeCallback modeCallback = modeCallbackRef.get();
+            
+            if (activity == null || modeCallback == null) {
+                return;
+            }
+            
+            // 如果有关联的小部件，需要更新它们
+            if (widgets != null) {
+                for (AppWidgetAttribute widget : widgets) {
+                    // 检查小部件是否有效
+                    if (widget.widgetId != AppWidgetManager.INVALID_APPWIDGET_ID
+                            && widget.widgetType != Notes.TYPE_WIDGET_INVALIDE) {
+                        // 更新桌面小部件显示
+                        activity.updateWidget(widget.widgetId, widget.widgetType);
                     }
                 }
-                // 结束多选模式，恢复界面
-                mModeCallBack.finishActionMode();
             }
-
-        }.execute();  // 启动异步任务
+            // 结束多选模式，恢复界面
+            modeCallback.finishActionMode();
+        }
     }
 
 
@@ -1235,13 +1270,9 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      */
     public void onClick(View v) {
         // 根据视图ID判断是哪个按钮
-        switch (v.getId()) {
-            case R.id.btn_new_note:  // 新建便签按钮
-                createNewNote();  // 创建新便签
-                break;
-            default:
-                // 其他按钮不处理
-                break;
+        // 其他按钮不处理
+        if (v.getId() == R.id.btn_new_note) {  // 新建便签按钮
+            createNewNote();  // 创建新便签
         }
     }
 
@@ -1385,11 +1416,6 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             positive.setEnabled(false);
         }
 
-        /**
-         * 添加文本变化监听器
-         * 实现功能：当输入框为空时禁用确定按钮，有内容时启用
-         * 防止用户创建空名称文件夹
-         */
         etName.addTextChangedListener(new TextWatcher() {
             // 文本变化前调用（不需要实现）
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -1398,11 +1424,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             // 文本变化时调用
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 // 根据输入框内容启用/禁用确定按钮
-                if (TextUtils.isEmpty(etName.getText())) {
-                    positive.setEnabled(false);
-                } else {
-                    positive.setEnabled(true);
-                }
+                positive.setEnabled(!TextUtils.isEmpty(etName.getText()));
             }
 
             // 文本变化后调用（不需要实现）
@@ -1521,7 +1543,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * 上下文菜单关闭时调用
      */
     @Override
-    public void onContextMenuClosed(Menu menu) {
+    public void onContextMenuClosed(@NonNull Menu menu) {
         // 清除监听器，防止影响其他项
         if (mNotesListView != null) {
             mNotesListView.setOnCreateContextMenuListener(null);
@@ -1536,7 +1558,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * @return true表示已处理
      */
     @Override
-    public boolean onContextItemSelected(MenuItem item) {
+    public boolean onContextItemSelected(@NonNull MenuItem item) {
         // 安全检查
         if (mFocusNoteDataItem == null) {
             Log.e(TAG, "The long click data item is null");
@@ -1625,6 +1647,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * @param item 被选中的菜单项
      * @return true表示已处理
      */
+    @SuppressLint("NonConstantResourceId")
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         // 根据菜单项ID处理
@@ -1685,53 +1708,78 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      * 导出便签为文本文件
      * 保存到SD卡
      */
+    @SuppressWarnings("deprecation")
     private void exportNoteToText() {
         // 获取备份工具单例
         final BackupUtils backup = BackupUtils.getInstance(NotesListActivity.this);
 
         // 创建异步任务执行导出
-        new AsyncTask<Void, Void, Integer>() {
+        new ExportNoteAsyncTask(this, backup).execute();
+    }
 
-            // 后台执行导出
-            @Override
-            protected Integer doInBackground(Void... unused) {
-                return backup.exportToText();
+    /**
+     * 静态内部类：导出便签异步任务
+     * 避免非静态内部类导致的内存泄漏
+     */
+    private static class ExportNoteAsyncTask extends AsyncTask<Void, Void, Integer> {
+        
+        private final WeakReference<NotesListActivity> activityRef;
+        private final WeakReference<BackupUtils> backupRef;
+        
+        ExportNoteAsyncTask(NotesListActivity activity, BackupUtils backup) {
+            this.activityRef = new WeakReference<>(activity);
+            this.backupRef = new WeakReference<>(backup);
+        }
+
+        // 后台执行导出
+        @Override
+        protected Integer doInBackground(Void... unused) {
+            BackupUtils backup = backupRef.get();
+            return backup != null ? backup.exportToText() : BackupUtils.STATE_SYSTEM_ERROR;
+        }
+
+        // 导出完成后更新UI
+        @Override
+        protected void onPostExecute(Integer result) {
+            NotesListActivity activity = activityRef.get();
+            BackupUtils backup = backupRef.get();
+            
+            if (activity == null || backup == null) {
+                return;
             }
-
-            // 导出完成后更新UI
-            @Override
-            protected void onPostExecute(Integer result) {
-                // 根据结果显示不同对话框
-                if (result == BackupUtils.STATE_SD_CARD_UNMOUONTED) {
-                    // SD卡未挂载
-                    showExportErrorDialog(R.string.failed_sdcard_export,
-                            R.string.error_sdcard_unmounted);
-                } else if (result == BackupUtils.STATE_SUCCESS) {
-                    // 导出成功
-                    AlertDialog.Builder builder = new AlertDialog.Builder(NotesListActivity.this);
-                    builder.setTitle(R.string.success_sdcard_export);
-                    builder.setMessage(getString(R.string.format_exported_file_location,
-                            backup.getExportedTextFileName(),
-                            backup.getExportedTextFileDir()));
-                    builder.setPositiveButton(android.R.string.ok, null);
-                    builder.show();
-                } else if (result == BackupUtils.STATE_SYSTEM_ERROR) {
-                    // 系统错误
-                    showExportErrorDialog(R.string.failed_sdcard_export,
-                            R.string.error_sdcard_export);
-                }
-            }
-
-            // 辅助方法：显示错误对话框
-            private void showExportErrorDialog(int titleRes, int messageRes) {
-                AlertDialog.Builder builder = new AlertDialog.Builder(NotesListActivity.this);
-                builder.setTitle(titleRes);
-                builder.setMessage(messageRes);
+            
+            // 根据结果显示不同对话框
+            if (result == BackupUtils.STATE_SD_CARD_UNMOUONTED) {
+                // SD卡未挂载
+                activity.showExportErrorDialog(
+                        R.string.error_sdcard_unmounted);
+            } else if (result == BackupUtils.STATE_SUCCESS) {
+                // 导出成功
+                AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+                builder.setTitle(R.string.success_sdcard_export);
+                builder.setMessage(activity.getString(R.string.format_exported_file_location,
+                        backup.getExportedTextFileName(),
+                        backup.getExportedTextFileDir()));
                 builder.setPositiveButton(android.R.string.ok, null);
                 builder.show();
+            } else if (result == BackupUtils.STATE_SYSTEM_ERROR) {
+                // 系统错误
+                activity.showExportErrorDialog(
+                        R.string.error_sdcard_export);
             }
-
-        }.execute();
+        }
+    }
+    
+    /**
+     * 辅助方法：显示错误对话框
+     */
+    @SuppressLint("ResourceType")
+    private void showExportErrorDialog(int messageRes) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle(2131820615);
+        builder.setMessage(messageRes);
+        builder.setPositiveButton(android.R.string.ok, null);
+        builder.show();
     }
 
     // ==================== 同步相关 ====================
@@ -1744,7 +1792,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
      */
     private boolean isSyncMode() {
         // 获取同步账户名称，如果不为空则表示启用了同步
-        return NotesPreferenceActivity.getSyncAccountName(this).trim().length() > 0;
+        return !NotesPreferenceActivity.getSyncAccountName(this).trim().isEmpty();
     }
 
     /**
