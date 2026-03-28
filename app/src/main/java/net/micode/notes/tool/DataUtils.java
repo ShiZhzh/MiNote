@@ -35,23 +35,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 
 
-/**
- * 便签数据通用工具类。
- *
- * 主要提供：
- * 1. 批量删除/批量移动等批处理操作；
- * 2. 文件夹与记录存在性校验；
- * 3. 通话便签相关查询；
- * 4. 摘要文本格式化。
- */
 public class DataUtils {
     public static final String TAG = "DataUtils";
-
-    /**
-     * 批量删除便签。
-     *
-     * 注意：会跳过根目录系统文件夹，防止误删核心系统记录。
-     */
     public static boolean batchDeleteNotes(ContentResolver resolver, HashSet<Long> ids) {
         if (ids == null) {
             Log.d(TAG, "the ids is null");
@@ -87,9 +72,6 @@ public class DataUtils {
         return false;
     }
 
-    /**
-     * 将单条便签移动到目标目录，并记录原目录 id（用于后续恢复或追踪）。
-     */
     public static void moveNoteToFoler(ContentResolver resolver, long id, long srcFolderId, long desFolderId) {
         ContentValues values = new ContentValues();
         values.put(NoteColumns.PARENT_ID, desFolderId);
@@ -98,9 +80,6 @@ public class DataUtils {
         resolver.update(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, id), values, null, null);
     }
 
-    /**
-     * 批量移动便签到指定目录。
-     */
     public static boolean batchMoveToFolder(ContentResolver resolver, HashSet<Long> ids,
             long folderId) {
         if (ids == null) {
@@ -157,9 +136,6 @@ public class DataUtils {
         return count;
     }
 
-    /**
-     * 判断 note 记录是否存在且对用户可见（不在回收站）。
-     */
     public static boolean visibleInNoteDatabase(ContentResolver resolver, long noteId, int type) {
         Cursor cursor = resolver.query(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, noteId),
                 null,
@@ -177,9 +153,6 @@ public class DataUtils {
         return exist;
     }
 
-    /**
-     * 判断指定 note id 是否存在。
-     */
     public static boolean existInNoteDatabase(ContentResolver resolver, long noteId) {
         Cursor cursor = resolver.query(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, noteId),
                 null, null, null, null);
@@ -194,9 +167,6 @@ public class DataUtils {
         return exist;
     }
 
-    /**
-     * 判断指定 data id 是否存在。
-     */
     public static boolean existInDataDatabase(ContentResolver resolver, long dataId) {
         Cursor cursor = resolver.query(ContentUris.withAppendedId(Notes.CONTENT_DATA_URI, dataId),
                 null, null, null, null);
@@ -211,9 +181,6 @@ public class DataUtils {
         return exist;
     }
 
-    /**
-     * 检查文件夹名称是否已存在且可见（不在回收站）。
-     */
     public static boolean checkVisibleFolderName(ContentResolver resolver, String name) {
         Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI, null,
                 NoteColumns.TYPE + "=" + Notes.TYPE_FOLDER +
@@ -230,9 +197,6 @@ public class DataUtils {
         return exist;
     }
 
-    /**
-     * 获取某个文件夹下所有便签绑定的挂件信息集合。
-     */
     public static HashSet<AppWidgetAttribute> getFolderNoteWidget(ContentResolver resolver, long folderId) {
         Cursor c = resolver.query(Notes.CONTENT_NOTE_URI,
                 new String[] { NoteColumns.WIDGET_ID, NoteColumns.WIDGET_TYPE },
@@ -260,9 +224,6 @@ public class DataUtils {
         return set;
     }
 
-    /**
-     * 通过便签 id 获取通话便签中的电话号码。
-     */
     public static String getCallNumberByNoteId(ContentResolver resolver, long noteId) {
         Cursor cursor = resolver.query(Notes.CONTENT_DATA_URI,
                 new String [] { CallNote.PHONE_NUMBER },
@@ -282,9 +243,6 @@ public class DataUtils {
         return "";
     }
 
-    /**
-     * 通过电话号码 + 通话时间反查通话便签所属的 note id。
-     */
     public static long getNoteIdByPhoneNumberAndCallDate(ContentResolver resolver, String phoneNumber, long callDate) {
         Cursor cursor = resolver.query(Notes.CONTENT_DATA_URI,
                 new String [] { CallNote.NOTE_ID },
@@ -306,9 +264,6 @@ public class DataUtils {
         return 0;
     }
 
-    /**
-     * 根据 note id 获取摘要字段。
-     */
     public static String getSnippetById(ContentResolver resolver, long noteId) {
         Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI,
                 new String [] { NoteColumns.SNIPPET },
@@ -327,9 +282,6 @@ public class DataUtils {
         throw new IllegalArgumentException("Note is not found with id: " + noteId);
     }
 
-    /**
-     * 将摘要压缩为单行显示文本：去首尾空白并截断到首个换行前。
-     */
     public static String getFormattedSnippet(String snippet) {
         if (snippet != null) {
             snippet = snippet.trim();

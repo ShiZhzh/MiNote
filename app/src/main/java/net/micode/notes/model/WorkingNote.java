@@ -31,15 +31,7 @@ import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.data.Notes.TextNote;
 import net.micode.notes.tool.ResourceParser.NoteBgResources;
 
-/**
- * 便签编辑会话模型（WorkingNote）。
- *
- * 作用：
- * 1. 承载编辑中的便签状态（文本、样式、提醒、挂件信息）；
- * 2. 负责从数据库加载既有便签；
- * 3. 在保存时将状态增量提交给 {@link Note} 持久化；
- * 4. 向 UI 层回调设置变化事件。
- */
+
 public class WorkingNote {
     // Note for the working note
     private Note mNote;
@@ -70,7 +62,6 @@ public class WorkingNote {
 
     private NoteSettingChangedListener mNoteSettingStatusListener;
 
-    // data 表查询列定义，对应 DATA_*_COLUMN 的下标顺序。
     public static final String[] DATA_PROJECTION = new String[] {
             DataColumns.ID,
             DataColumns.CONTENT,
@@ -81,7 +72,6 @@ public class WorkingNote {
             DataColumns.DATA4,
     };
 
-            // note 表查询列定义，对应 NOTE_*_COLUMN 的下标顺序。
     public static final String[] NOTE_PROJECTION = new String[] {
             NoteColumns.PARENT_ID,
             NoteColumns.ALERTED_DATE,
@@ -111,9 +101,7 @@ public class WorkingNote {
 
     private static final int NOTE_MODIFIED_DATE_COLUMN = 5;
 
-    /**
-     * 新建便签构造：仅初始化内存状态，不立即入库。
-     */
+    // New note construct
     private WorkingNote(Context context, long folderId) {
         mContext = context;
         mAlertDate = 0;
@@ -126,9 +114,7 @@ public class WorkingNote {
         mWidgetType = Notes.TYPE_WIDGET_INVALIDE;
     }
 
-    /**
-     * 已存在便签构造：根据 noteId 立即加载数据库中的状态。
-     */
+    // Existing note construct
     private WorkingNote(Context context, long noteId, long folderId) {
         mContext = context;
         mNoteId = noteId;
@@ -138,9 +124,6 @@ public class WorkingNote {
         loadNote();
     }
 
-    /**
-     * 加载 note 主表字段。
-     */
     private void loadNote() {
         Cursor cursor = mContext.getContentResolver().query(
                 ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, mNoteId), NOTE_PROJECTION, null,
@@ -163,10 +146,6 @@ public class WorkingNote {
         loadNoteData();
     }
 
-    /**
-     * 加载 data 子表字段。
-     * 按 MIME 类型拆分为文本数据与通话数据。
-     */
     private void loadNoteData() {
         Cursor cursor = mContext.getContentResolver().query(Notes.CONTENT_DATA_URI, DATA_PROJECTION,
                 DataColumns.NOTE_ID + "=?", new String[] {
@@ -195,10 +174,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 创建空便签工作副本。
-     * 仅初始化工作状态，真正入库发生在 saveNote()。
-     */
     public static WorkingNote createEmptyNote(Context context, long folderId, int widgetId,
             int widgetType, int defaultBgColorId) {
         WorkingNote note = new WorkingNote(context, folderId);
@@ -208,21 +183,10 @@ public class WorkingNote {
         return note;
     }
 
-    /**
-     * 从数据库加载指定 id 的便签。
-     */
     public static WorkingNote load(Context context, long id) {
         return new WorkingNote(context, id, 0);
     }
 
-    /**
-     * 保存当前工作便签。
-     *
-     * 保存规则：
-     * 1. 值得保存时才会落库（见 isWorthSaving）；
-     * 2. 新便签先创建 note 主记录，再同步 data；
-     * 3. 若该便签绑定了挂件，保存后触发挂件刷新回调。
-     */
     public synchronized boolean saveNote() {
         if (isWorthSaving()) {
             if (!existInDatabase()) {
@@ -248,21 +212,10 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 当前便签是否已存在数据库记录。
-     */
     public boolean existInDatabase() {
         return mNoteId > 0;
     }
 
-    /**
-     * 判断当前状态是否值得保存。
-     *
-     * 不保存的场景：
-     * 1. 已标记删除；
-     * 2. 新建但内容为空；
-     * 3. 已存在且没有任何本地变更。
-     */
     private boolean isWorthSaving() {
         if (mIsDeleted || (!existInDatabase() && TextUtils.isEmpty(mContent))
                 || (existInDatabase() && !mNote.isLocalModified())) {
@@ -272,16 +225,10 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 注册设置变化监听器，用于通知 UI 刷新。
-     */
     public void setOnSettingStatusChangedListener(NoteSettingChangedListener l) {
         mNoteSettingStatusListener = l;
     }
 
-    /**
-     * 设置/取消提醒时间，并通知监听器闹钟状态变化。
-     */
     public void setAlertDate(long date, boolean set) {
         if (date != mAlertDate) {
             mAlertDate = date;
@@ -292,10 +239,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 标记删除状态。
-     * 该标记会影响 isWorthSaving() 的判定与挂件刷新。
-     */
     public void markDeleted(boolean mark) {
         mIsDeleted = mark;
         if (mWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID
@@ -304,9 +247,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 设置背景色 id，同时回调 UI 更新并记录为本地变更。
-     */
     public void setBgColorId(int id) {
         if (id != mBgColorId) {
             mBgColorId = id;
@@ -317,9 +257,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 切换清单模式（普通文本/待办清单）。
-     */
     public void setCheckListMode(int mode) {
         if (mMode != mode) {
             if (mNoteSettingStatusListener != null) {
@@ -330,9 +267,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 设置挂件类型。
-     */
     public void setWidgetType(int type) {
         if (type != mWidgetType) {
             mWidgetType = type;
@@ -340,9 +274,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 设置挂件 id。
-     */
     public void setWidgetId(int id) {
         if (id != mWidgetId) {
             mWidgetId = id;
@@ -350,9 +281,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 设置编辑中的正文文本。
-     */
     public void setWorkingText(String text) {
         if (!TextUtils.equals(mContent, text)) {
             mContent = text;
@@ -360,10 +288,6 @@ public class WorkingNote {
         }
     }
 
-    /**
-     * 将当前便签转换为通话便签。
-     * 会写入通话时间与号码，并移动到“通话记录”系统目录。
-     */
     public void convertToCallNote(String phoneNumber, long callDate) {
         mNote.setCallData(CallNote.CALL_DATE, String.valueOf(callDate));
         mNote.setCallData(CallNote.PHONE_NUMBER, phoneNumber);
@@ -418,10 +342,6 @@ public class WorkingNote {
         return mWidgetType;
     }
 
-    /**
-     * 便签设置变化监听器。
-     * 编辑页通过该接口感知模型状态变化并刷新界面。
-     */
     public interface NoteSettingChangedListener {
         /**
          * Called when the background color of current note has just changed

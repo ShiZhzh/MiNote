@@ -36,22 +36,11 @@ import java.io.IOException;
 import java.io.PrintStream;
 
 
-/**
- * 备份工具入口。
- *
- * 当前实现主要提供“导出为文本”能力：
- * 1. 检查外部存储可用性；
- * 2. 读取数据库中的文件夹与便签内容；
- * 3. 按约定格式输出到 SD 卡文本文件。
- */
 public class BackupUtils {
     private static final String TAG = "BackupUtils";
-    // 单例实例，避免重复创建导出对象。
+    // Singleton stuff
     private static BackupUtils sInstance;
 
-    /**
-     * 获取工具类单例。
-     */
     public static synchronized BackupUtils getInstance(Context context) {
         if (sInstance == null) {
             sInstance = new BackupUtils(context);
@@ -80,16 +69,10 @@ public class BackupUtils {
         mTextExport = new TextExport(context);
     }
 
-    /**
-     * 外部存储是否可写。
-     */
     private static boolean externalStorageAvailable() {
         return Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
     }
 
-    /**
-     * 执行文本导出。
-     */
     public int exportToText() {
         return mTextExport.exportToText();
     }
@@ -102,16 +85,7 @@ public class BackupUtils {
         return mTextExport.mFileDirectory;
     }
 
-    /**
-     * 文本导出实现。
-     *
-     * 导出结构：
-     * 1. 先导出各文件夹标题；
-     * 2. 再导出每条便签的时间与正文；
-     * 3. 最后导出根目录下未归档便签。
-     */
     private static class TextExport {
-        // note 表查询字段（用于列出要导出的便签条目）。
         private static final String[] NOTE_PROJECTION = {
                 NoteColumns.ID,
                 NoteColumns.MODIFIED_DATE,
@@ -125,7 +99,6 @@ public class BackupUtils {
 
         private static final int NOTE_COLUMN_SNIPPET = 2;
 
-    // data 表查询字段（用于导出便签正文或通话信息）。
         private static final String[] DATA_PROJECTION = {
                 DataColumns.CONTENT,
                 DataColumns.MIME_TYPE,
@@ -159,9 +132,6 @@ public class BackupUtils {
             mFileDirectory = "";
         }
 
-        /**
-         * 获取导出模板中的指定格式串。
-         */
         private String getFormat(int id) {
             return TEXT_FORMAT[id];
         }
@@ -340,12 +310,7 @@ public class BackupUtils {
     }
 
     /**
-     * 在外部存储创建导出文件。
-     *
-     * 说明：
-     * 1. 文件名包含日期，避免覆盖历史导出；
-     * 2. 若目录不存在会先创建目录；
-     * 3. 失败返回 null，由上层统一处理错误状态。
+     * Generate the text file to store imported data
      */
     private static File generateFileMountedOnSDcard(Context context, int filePathResId, int fileNameFormatResId) {
         StringBuilder sb = new StringBuilder();

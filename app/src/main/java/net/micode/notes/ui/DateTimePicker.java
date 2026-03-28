@@ -28,12 +28,6 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.NumberPicker;
 
-/**
- * 自定义日期时间选择控件。
- *
- * 由“日期 + 小时 + 分钟 + 上午/下午”四组 NumberPicker 组成，
- * 支持 12/24 小时制切换，并通过回调通知外部时间变化。
- */
 public class DateTimePicker extends FrameLayout {
 
     private static final boolean DEFAULT_ENABLE_STATE = true;

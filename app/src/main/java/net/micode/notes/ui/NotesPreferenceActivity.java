@@ -48,14 +48,6 @@ import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.gtask.remote.GTaskSyncService;
 
 
-/**
- * 应用设置页。
- *
- * 提供：
- * 1. 同步账号选择与切换；
- * 2. 手动同步/取消同步入口；
- * 3. 同步状态与上次同步时间展示。
- */
 public class NotesPreferenceActivity extends PreferenceActivity {
     public static final String PREFERENCE_NAME = "notes_preferences";
 

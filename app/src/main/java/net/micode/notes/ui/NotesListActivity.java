@@ -59,6 +59,7 @@ import android.view.ContextMenu.ContextMenuInfo;
 // 菜单类
 import android.view.Menu;
 // 菜单项类
+import android.view.MenuInflater;
 import android.view.MenuItem;
 // 菜单项点击监听器
 import android.view.MenuItem.OnMenuItemClickListener;
@@ -475,8 +476,45 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         // 设置触摸监听器，处理特殊交互（透明区域穿透）
         mAddNewNote.setOnTouchListener(new NewNoteOnTouchListener());
 
-        // 初始化"设置"按钮
+        // 在 NotesListActivity.java 的 initResources() 方法中
         mMenuSet = (Button) findViewById(R.id.btn_set);
+
+        mMenuSet.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                Log.d(TAG, "MenuSet clicked");
+
+                // 使用 PopupMenu 替代 openOptionsMenu，绕过所有系统焦点问题
+                PopupMenu popup = new PopupMenu(NotesListActivity.this, mMenuSet);
+                MenuInflater inflater = popup.getMenuInflater();
+
+                // 根据当前状态加载不同菜单
+                switch (mState) {
+                    case NOTE_LIST:
+                        inflater.inflate(R.menu.note_list, popup.getMenu());
+                        MenuItem syncItem = popup.getMenu().findItem(R.id.menu_sync);
+                        if (syncItem != null) {
+                            syncItem.setTitle(GTaskSyncService.isSyncing() ?
+                                    R.string.menu_sync_cancel : R.string.menu_sync);
+                        }
+                        break;
+                    case SUB_FOLDER:
+                        inflater.inflate(R.menu.sub_folder, popup.getMenu());
+                        break;
+                    case CALL_RECORD_FOLDER:
+                        inflater.inflate(R.menu.call_record_folder, popup.getMenu());
+                        break;
+                }
+
+                popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+                    @Override
+                    public boolean onMenuItemClick(MenuItem item) {
+                        return onOptionsItemSelected(item);
+                    }
+                });
+
+                popup.show();
+            }
+        });
 
         // ==================== 初始化状态变量 ====================
 

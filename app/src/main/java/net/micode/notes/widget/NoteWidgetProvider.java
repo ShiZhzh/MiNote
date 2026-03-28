@@ -32,14 +32,6 @@ import net.micode.notes.tool.ResourceParser;
 import net.micode.notes.ui.NoteEditActivity;
 import net.micode.notes.ui.NotesListActivity;
 
-/**
- * 便签桌面挂件抽象基类。
- *
- * 统一处理：
- * 1. 挂件删除时解除 note 与 widget 的绑定；
- * 2. 根据 widgetId 查询对应便签并更新 RemoteViews；
- * 3. 支持隐私模式下隐藏正文内容。
- */
 public abstract class NoteWidgetProvider extends AppWidgetProvider {
     public static final String [] PROJECTION = new String [] {
         NoteColumns.ID,
@@ -77,9 +69,6 @@ public abstract class NoteWidgetProvider extends AppWidgetProvider {
         update(context, appWidgetManager, appWidgetIds, false);
     }
 
-    /**
-     * 执行挂件刷新。
-     */
     private void update(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds,
             boolean privacyMode) {
         for (int i = 0; i < appWidgetIds.length; i++) {

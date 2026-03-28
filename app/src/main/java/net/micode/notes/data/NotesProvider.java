@@ -33,20 +33,12 @@ import net.micode.notes.data.Notes.DataColumns;
 import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.data.NotesDatabaseHelper.TABLE;
 
-/**
- * 便签数据 ContentProvider。
- *
- * 对外提供统一的数据访问入口：
- * 1. note/data 的增删改查；
- * 2. 搜索与搜索建议；
- * 3. 数据变化通知（notifyChange）。
- */
 public class NotesProvider extends ContentProvider {
     private static final UriMatcher mMatcher;
     private NotesDatabaseHelper mHelper;
     private static final String TAG = "NotesProvider";
 
-    // URI 匹配常量，区分集合访问与单条访问。
+    // URI匹配常量
     private static final int URI_NOTE            = 1;
     private static final int URI_NOTE_ITEM       = 2;
     private static final int URI_DATA            = 3;
@@ -54,7 +46,7 @@ public class NotesProvider extends ContentProvider {
     private static final int URI_SEARCH          = 5;
     private static final int URI_SEARCH_SUGGEST  = 6;
 
-    // URI 路由表：兼容历史 authority 与系统搜索建议路径。
+    // 核心修复：扩展UriMatcher匹配规则，兼容系统生成的search_suggest_query路径
     static {
         mMatcher = new UriMatcher(UriMatcher.NO_MATCH);
 
@@ -82,10 +74,7 @@ public class NotesProvider extends ContentProvider {
     }
 
     /**
-     * 搜索结果投影。
-     * 说明：
-     * 1. suggest 列名必须符合 SearchManager 约定；
-     * 2. 图标、动作、数据类型在 SQL 中以字符串常量返回。
+     * 修复2：给R.drawable.search_result添加字符串引号，避免SQL语法错误
      */
     private static final String NOTES_SEARCH_PROJECTION = NoteColumns.ID + ","
             + NoteColumns.ID + " AS " + SearchManager.SUGGEST_COLUMN_INTENT_EXTRA_DATA + ","
@@ -103,7 +92,6 @@ public class NotesProvider extends ContentProvider {
 
     @Override
     public boolean onCreate() {
-        // Provider 初始化时获取数据库单例，后续所有操作复用同一 helper。
         mHelper = NotesDatabaseHelper.getInstance(getContext());
         Log.d(TAG, "NotesProvider 初始化成功");
         return true;
@@ -136,12 +124,11 @@ public class NotesProvider extends ContentProvider {
                     break;
                 case URI_SEARCH:
                 case URI_SEARCH_SUGGEST:
-                    // 搜索分支统一使用内置投影与 SQL，避免外部投影破坏建议列结构。
                     if (sortOrder != null || projection != null) {
                         throw new IllegalArgumentException("搜索请求不支持自定义sortOrder/projection");
                     }
 
-                    // 从不同 URI 形态中提取搜索关键词。
+                    // 解析搜索关键词
                     String searchString = null;
                     if (mMatcher.match(uri) == URI_SEARCH_SUGGEST) {
                         if (uri.getPathSegments().size() > 1) {
@@ -157,7 +144,7 @@ public class NotesProvider extends ContentProvider {
                         return null;
                     }
 
-                    // 使用模糊匹配生成搜索结果。
+                    // 修复3：传递两个参数，确保关键词能正确传递到搜索结果
                     String pattern = String.format("%%%s%%", searchString);
                     c = db.rawQuery(NOTES_SNIPPET_SEARCH_QUERY, new String[]{pattern});
                     break;
@@ -176,7 +163,6 @@ public class NotesProvider extends ContentProvider {
 
     @Override
     public Uri insert(Uri uri, ContentValues values) {
-        // 新增 note/data 后均回传插入 id，并按粒度通知观察者刷新。
         SQLiteDatabase db = mHelper.getWritableDatabase();
         long dataId = 0, noteId = 0, insertedId = 0;
 
@@ -209,7 +195,6 @@ public class NotesProvider extends ContentProvider {
 
     @Override
     public int delete(Uri uri, String selection, String[] selectionArgs) {
-        // 删除时区分 note/data 表，按是否影响 data 额外通知 note 列表刷新。
         int count = 0;
         String id = null;
         SQLiteDatabase db = mHelper.getWritableDatabase();
@@ -250,7 +235,6 @@ public class NotesProvider extends ContentProvider {
 
     @Override
     public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
-        // 更新 note 时会先自增版本号，便于同步层识别本地变更。
         int count = 0;
         String id = null;
         SQLiteDatabase db = mHelper.getWritableDatabase();
@@ -296,11 +280,7 @@ public class NotesProvider extends ContentProvider {
     }
 
     /**
-     * 增加便签版本号。
-     *
-     * @param id 指定便签 id；当 id <= 0 时按 selection 条件批量更新
-     * @param selection 附加筛选条件
-     * @param selectionArgs selection 占位参数
+     * 增加便签版本号
      */
     private void increaseNoteVersion(long id, String selection, String[] selectionArgs) {
         StringBuilder sql = new StringBuilder(120);

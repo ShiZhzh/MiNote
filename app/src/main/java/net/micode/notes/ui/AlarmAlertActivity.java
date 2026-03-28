@@ -40,14 +40,6 @@ import net.micode.notes.tool.DataUtils;
 import java.io.IOException;
 
 
-/**
- * 到点提醒弹窗页面。
- *
- * 负责：
- * 1. 在锁屏或熄屏场景下拉起提醒界面；
- * 2. 播放循环闹铃；
- * 3. 支持直接进入对应便签编辑页。
- */
 public class AlarmAlertActivity extends Activity implements OnClickListener, OnDismissListener {
     private long mNoteId;
     private String mSnippet;
@@ -96,9 +88,6 @@ public class AlarmAlertActivity extends Activity implements OnClickListener, OnD
         return pm.isScreenOn();
     }
 
-    /**
-     * 播放提醒铃声。
-     */
     private void playAlarmSound() {
         Uri url = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM);
 
@@ -159,9 +148,6 @@ public class AlarmAlertActivity extends Activity implements OnClickListener, OnD
         finish();
     }
 
-    /**
-     * 停止并释放播放器资源，防止声音泄漏。
-     */
     private void stopAlarmSound() {
         if (mPlayer != null) {
             mPlayer.stop();
