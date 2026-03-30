@@ -145,10 +145,18 @@ import java.lang.ref.WeakReference;
 
 /**
  * 便签列表活动 - 应用的主界面
- * 负责显示便签列表、文件夹、处理用户交互
+ *
+ * 核心职责：
+ * 1. 显示便签和文件夹列表（支持根目录、子文件夹、通话记录三种状态）
+ * 2. 处理用户交互（点击、长按、菜单操作）
+ * 3. 管理便签的增删改查操作
+ * 4. 支持批量操作（多选、批量删除、批量移动）
+ * 5. 与Google Tasks同步
+ * 6. 管理桌面小部件更新
+ *
  * 实现接口：
- * - OnClickListener：点击事件监听
- * - OnItemLongClickListener：列表项长按监听
+ * - OnClickListener：处理按钮点击事件
+ * - OnItemLongClickListener：处理列表项长按事件（进入多选模式）
  */
 public class NotesListActivity extends Activity implements OnClickListener, OnItemLongClickListener {
 
@@ -190,66 +198,82 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
     /**
      * 列表编辑状态枚举
      * 定义了三种界面状态，控制界面显示和交互行为
+     *
+     * NOTE_LIST：根目录状态
+     *   - 显示所有便签和文件夹
+     *   - 显示"新建便签"和"设置"按钮
+     *   - 隐藏标题栏
+     *
+     * SUB_FOLDER：子文件夹状态
+     *   - 显示某个文件夹内的便签
+     *   - 显示标题栏（显示文件夹名称）
+     *   - 支持返回上级
+     *
+     * CALL_RECORD_FOLDER：通话记录文件夹状态
+     *   - 系统特殊文件夹，显示通话记录
+     *   - 隐藏"新建便签"和"设置"按钮
+     *   - 不支持新建便签
      */
     private enum ListEditState {
-        NOTE_LIST,           // 根目录状态：显示所有便签和文件夹
-        SUB_FOLDER,          // 子文件夹状态：显示某个文件夹内的便签
-        CALL_RECORD_FOLDER   // 通话记录文件夹状态：系统特殊文件夹
+        NOTE_LIST,           // 根目录状态
+        SUB_FOLDER,          // 子文件夹状态
+        CALL_RECORD_FOLDER   // 通话记录文件夹状态
     };
 
     // ==================== 成员变量 ====================
 
-    /** 当前列表状态，控制界面显示逻辑 */
+    /** 当前列表状态，控制界面显示逻辑（根目录/子文件夹/通话记录） */
     private ListEditState mState;
 
-    /** 后台查询处理器，用于异步查询数据库 */
+    /** 后台查询处理器，用于异步查询数据库（避免阻塞主线程） */
     private BackgroundQueryHandler mBackgroundQueryHandler;
 
-    /** 便签列表适配器，连接数据和ListView */
+    /** 便签列表适配器，连接数据和ListView，负责将数据转换为列表项视图 */
     private NotesListAdapter mNotesListAdapter;
 
-    /** 便签列表视图，核心界面组件 */
+    /** 便签列表视图，核心界面组件，显示便签和文件夹列表 */
     private ListView mNotesListView;
 
-    /** "新建便签"按钮 */
+    /** "新建便签"按钮，用于创建新的便签 */
     private Button mAddNewNote;
 
-    /** "设置"按钮（右上角菜单按钮） */
+    /** "设置"按钮（右上角菜单按钮），用于打开菜单 */
     private Button mMenuSet;
 
     /**
      * 触摸事件分发标志
      * 用于处理"新建便签"按钮透明区域的触摸穿透
+     * 当用户点击按钮的透明区域时，事件应该传递给后面的ListView
      */
     private boolean mDispatch;
 
-    /** 触摸起始Y坐标 */
+    /** 触摸起始Y坐标，用于计算触摸移动距离 */
     private int mOriginY;
 
-    /** 触摸分发Y坐标 */
+    /** 触摸分发Y坐标，用于重新计算事件坐标后分发给ListView */
     private int mDispatchY;
 
-    /** 标题栏文本，显示当前文件夹名称 */
+    /** 标题栏文本，显示当前文件夹名称（子文件夹时显示） */
     private TextView mTitleBar;
 
-    /** 当前文件夹ID，标识用户所在位置 */
+    /** 当前文件夹ID，标识用户所在位置（根目录ID或子文件夹ID） */
     private long mCurrentFolderId;
 
-    /** 内容解析器，操作数据库的入口 */
+    /** 内容解析器，操作数据库的入口，用于增删改查便签数据 */
     private ContentResolver mContentResolver;
 
-    /** 多选模式回调，处理批量操作 */
+    /** 多选模式回调，处理批量操作（删除、移动等） */
     private ModeCallback mModeCallBack;
 
-    /** 日志标签，用于过滤日志 */
+    /** 日志标签，用于过滤日志输出 */
     private static final String TAG = "NotesListActivity";
 
-    /** 列表滚动速率，用于自动滚动 */
+    /** 列表滚动速率，用于自动滚动（单位：像素/毫秒） */
     public static final int NOTES_LISTVIEW_SCROLL_RATE = 30;
 
     /**
      * 当前长按选中的便签数据
-     * 用于上下文菜单操作
+     * 用于上下文菜单操作（文件夹的查看、删除、改名）
      */
     private NoteItemData mFocusNoteDataItem;
 
@@ -257,16 +281,26 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     /**
      * 普通查询条件：查询指定父文件夹下的所有内容
-     * 用于子文件夹内的查询
+     * SQL: PARENT_ID = ?
+     * 用途：在子文件夹内查询该文件夹的所有便签
      * 参数：父文件夹ID
      */
     private static final String NORMAL_SELECTION = NoteColumns.PARENT_ID + "=?";
 
     /**
      * 根文件夹查询条件：复杂的复合条件
-     * 1. 查询非系统类型的、父ID为指定值的记录
-     * 2. 或者查询通话记录文件夹（如果有通话记录）
-     * 用于主界面显示
+     * SQL: (TYPE <> SYSTEM AND PARENT_ID = ?) OR (ID = CALL_RECORD_FOLDER AND NOTES_COUNT > 0)
+     *
+     * 逻辑说明：
+     * 1. 第一部分：查询非系统类型的、父ID为指定值的记录
+     *    - 这包括普通便签和用户创建的文件夹
+     *    - 排除系统类型的特殊项
+     *
+     * 2. 第二部分：查询通话记录文件夹（如果有通话记录）
+     *    - 通话记录是系统特殊文件夹
+     *    - 只有当有通话记录时才显示（NOTES_COUNT > 0）
+     *
+     * 用途：主界面显示，需要同时显示普通项和通话记录文件夹
      */
     private static final String ROOT_FOLDER_SELECTION = "(" + NoteColumns.TYPE + "<>"
             + Notes.TYPE_SYSTEM + " AND " + NoteColumns.PARENT_ID + "=?)" + " OR ("
@@ -529,11 +563,20 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     /**
      * 多选模式回调类
-     * 实现两个接口：
+     *
+     * 职责：
+     * 1. 管理多选模式的生命周期（创建、准备、销毁）
+     * 2. 处理菜单项点击事件（删除、移动）
+     * 3. 管理列表项的选中状态
+     * 4. 更新操作栏UI（标题、菜单项状态）
+     *
+     * 实现接口：
      * - MultiChoiceModeListener：多选模式生命周期和状态监听
      * - OnMenuItemClickListener：菜单项点击监听
      *
-     * 当用户长按便签进入批量编辑模式时，会创建此回调
+     * 触发条件：
+     * - 用户长按便签（非文件夹）时进入多选模式
+     * - 此时会显示操作栏，包含删除、移动等操作
      */
     private class ModeCallback implements
             ListView.MultiChoiceModeListener,
@@ -550,7 +593,14 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
         /**
          * 创建操作模式时调用
-         * 初始化多选操作栏的UI和监听器
+         * 这是多选模式的入口，初始化操作栏UI和所有监听器
+         *
+         * 执行流程：
+         * 1. 加载菜单布局（删除、移动等操作按钮）
+         * 2. 根据当前状态决定是否显示"移动"按钮
+         * 3. 设置适配器为多选模式（显示复选框）
+         * 4. 隐藏新建和设置按钮
+         * 5. 创建下拉菜单（全选/取消全选）
          *
          * @param mode 操作模式实例
          * @param menu 操作栏菜单
@@ -570,6 +620,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             // 获取"移动"菜单项
             MenuItem mMoveMenu = menu.findItem(R.id.move);
 
+            // 判断是否应该显示"移动"按钮
+            // 条件：不在通话记录文件夹 且 存在用户创建的文件夹
             if (mFocusNoteDataItem.getParentId() == Notes.ID_CALL_RECORD_FOLDER
                     || DataUtils.getUserFolderCount(mContentResolver) == 0) {
                 mMoveMenu.setVisible(false);  // 隐藏移动按钮
@@ -588,12 +640,10 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mNotesListView.setLongClickable(false);
 
             // 隐藏新建按钮和设置按钮（多选模式下不需要）
-            //mAddNewNote.setVisibility(View.GONE);
-            //mMenuSet.setVisibility(View.GONE);
             mMenuSet.setVisibility(View.GONE);
             mAddNewNote.setVisibility(View.GONE);
 
-            // 加载自定义布局
+            // 加载自定义布局（包含全选/取消全选按钮）
             View customView = LayoutInflater.from(NotesListActivity.this).inflate(
                     R.layout.note_list_dropdown_menu, null);
             // 设置到操作栏
@@ -669,8 +719,18 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         }
 
         /**
-         * 操作栏菜单项被点击时调用
-         * 这里不直接使用，而是通过setOnMenuItemClickListener单独设置监听
+         * 操作栏销毁时调用
+         * 这是多选模式的出口，负责清理所有状态和UI
+         *
+         * 清理流程：
+         * 1. 清空操作模式引用
+         * 2. 重置ListView选中状态
+         * 3. 重置适配器为非多选模式
+         * 4. 恢复新建和设置按钮
+         * 5. 销毁所有ActionMode相关视图
+         * 6. 刷新列表显示
+         *
+         * @param mode 操作模式实例
          */
         @Override
         public void onDestroyActionMode(ActionMode mode) {
@@ -692,9 +752,8 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mMenuSet.setVisibility(View.VISIBLE);
             mAddNewNote.setVisibility(View.VISIBLE);
 
-            // ==============================================
-            // 直接把整个 DecorView 里的 ActionMode 视图 全部销毁
-            // ==============================================
+            // 递归删除所有残留的ActionMode视图
+            // 这是一个workaround，用于解决某些Android版本的ActionMode视图残留问题
             ViewGroup decor = (ViewGroup) getWindow().getDecorView();
             destroyActionModeViews(decor);
 
@@ -703,36 +762,27 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
             mNotesListView.invalidateViews();
         }
 
-        // 递归暴力删除所有 ActionMode 视图
+        /**
+         * 递归删除所有ActionMode相关视图
+         * 用于解决ActionMode视图残留导致的显示问题
+         *
+         * @param parent 父视图组
+         */
         private void destroyActionModeViews(ViewGroup parent) {
             for (int i = parent.getChildCount() - 1; i >= 0; i--) {
                 View child = parent.getChildAt(i);
                 String name = child.getClass().getName();
 
+                // 检查是否是ActionMode相关的视图
                 if (name.contains("ActionMode")
                         || name.contains("ActionBarContext")
                         || name.contains("ActionMenuView")
                         || name.contains("SplitActionMenuView")) {
 
-                    parent.removeView(child); // 直接移除！
+                    parent.removeView(child); // 直接移除
                 } else if (child instanceof ViewGroup) {
+                    // 递归处理子视图
                     destroyActionModeViews((ViewGroup) child);
-                }
-            }
-        }
-        /**
-         * 递归删除所有残留的 ActionMode/ActionBarContextView
-         */
-        private void removeActionModeViewRecursive(ViewGroup parent) {
-            for (int i = 0; i < parent.getChildCount(); i++) {
-                View child = parent.getChildAt(i);
-                String clsName = child.getClass().getSimpleName();
-
-                if (clsName.contains("ActionMode") || clsName.contains("ActionBarContext")) {
-                    parent.removeView(child);
-                    i--; // 删除后索引前移
-                } else if (child instanceof ViewGroup) {
-                    removeActionModeViewRecursive((ViewGroup) child);
                 }
             }
         }
@@ -765,6 +815,15 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
         /**
          * 菜单项点击处理
          * 处理删除和移动操作
+         *
+         * 支持的操作：
+         * 1. 删除：删除所有选中的便签
+         *    - 显示确认对话框
+         *    - 执行批量删除
+         *
+         * 2. 移动：将选中的便签移动到其他文件夹
+         *    - 查询所有可用的目标文件夹
+         *    - 显示文件夹选择对话框
          *
          * @param item 被点击的菜单项
          * @return true表示已处理
@@ -820,12 +879,22 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
 
     /**
      * "新建便签"按钮的触摸监听器
-     * <p>
+     *
      * 特殊功能：处理按钮透明区域的触摸事件穿透
-     * 背景：按钮有一个倾斜的透明区域，点击该区域应该触发后面的列表滚动
-     * 而不是新建便签
-     * <p>
-     * 这是一个UI设计师的特殊需求，通过数学公式计算透明区域
+     *
+     * 背景：
+     * - 按钮有一个倾斜的透明区域（左上到右下的渐变透明）
+     * - 点击该区域应该触发后面的列表滚动
+     * - 而不是新建便签
+     *
+     * 实现原理：
+     * - 使用数学公式判断触摸点是否在透明区域
+     * - 如果在透明区域，将事件分发给ListView
+     * - 否则让按钮正常处理点击事件
+     *
+     * 注意：
+     * - 这是一个UI设计师的特殊需求
+     * - 如果按钮背景图改变，需要重新计算公式参数
      */
     private class NewNoteOnTouchListener implements OnTouchListener {
 
@@ -860,7 +929,7 @@ public class NotesListActivity extends Activity implements OnClickListener, OnIt
                     }
 
                     /**
-                     * HACKME: 透明区域事件分发
+                     * 透明区域事件分发
                      *
                      * 问题：按钮有一个倾斜的透明区域（左上到右下的渐变透明）
                      * 需求：点击透明区域时，事件应该传递给后面的ListView

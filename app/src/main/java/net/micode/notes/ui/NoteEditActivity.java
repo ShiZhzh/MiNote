@@ -51,6 +51,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.PopupMenu;
 
 import net.micode.notes.R;
 import net.micode.notes.data.Notes;
@@ -504,30 +505,30 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         mHeadViewPanel.setBackgroundResource(mWorkingNote.getTitleBgResId());
     }
 
-    @Override
-    public boolean onPrepareOptionsMenu(Menu menu) {
-        if (isFinishing()) {
-            return true;
-        }
-        clearSettingState();
-        menu.clear();
-        if (mWorkingNote.getFolderId() == Notes.ID_CALL_RECORD_FOLDER) {
-            getMenuInflater().inflate(R.menu.call_note_edit, menu);
-        } else {
-            getMenuInflater().inflate(R.menu.note_edit, menu);
-        }
-        if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
-            menu.findItem(R.id.menu_list_mode).setTitle(R.string.menu_normal_mode);
-        } else {
-            menu.findItem(R.id.menu_list_mode).setTitle(R.string.menu_list_mode);
-        }
-        if (mWorkingNote.hasClockAlert()) {
-            menu.findItem(R.id.menu_alert).setVisible(false);
-        } else {
-            menu.findItem(R.id.menu_delete_remind).setVisible(false);
-        }
-        return true;
-    }
+    // @Override
+    // public boolean onPrepareOptionsMenu(Menu menu) {
+    //     if (isFinishing()) {
+    //         return true;
+    //     }
+    //     clearSettingState();
+    //     menu.clear();
+    //     if (mWorkingNote.getFolderId() == Notes.ID_CALL_RECORD_FOLDER) {
+    //         getMenuInflater().inflate(R.menu.call_note_edit, menu);
+    //     } else {
+    //         getMenuInflater().inflate(R.menu.note_edit, menu);
+    //     }
+    //     if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
+    //         menu.findItem(R.id.menu_list_mode).setTitle(R.string.menu_normal_mode);
+    //     } else {
+    //         menu.findItem(R.id.menu_list_mode).setTitle(R.string.menu_list_mode);
+    //     }
+    //     if (mWorkingNote.hasClockAlert()) {
+    //         menu.findItem(R.id.menu_alert).setVisible(false);
+    //     } else {
+    //         menu.findItem(R.id.menu_delete_remind).setVisible(false);
+    //     }
+    //     return true;
+    // }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
@@ -923,7 +924,60 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         Toast.makeText(this, resId, duration).show();
     }
 
+    // public void OnOpenMenu(View view) {
+    //     openOptionsMenu();
+    // }
     public void OnOpenMenu(View view) {
-        openOptionsMenu();
+        // 使用 PopupMenu 替代有兼容问题的 openOptionsMenu()
+        PopupMenu popupMenu = new PopupMenu(this, view);
+
+        // 加载对应菜单（区分通话记录便签和普通便签）
+        if (mWorkingNote.getFolderId() == Notes.ID_CALL_RECORD_FOLDER) {
+            popupMenu.inflate(R.menu.call_note_edit);
+        } else {
+            popupMenu.inflate(R.menu.note_edit);
+        }
+
+        Menu menu = popupMenu.getMenu();
+
+        // 动态设置列表模式/普通模式的菜单文字
+        MenuItem listMode = menu.findItem(R.id.menu_list_mode);
+        if (listMode != null) {
+            if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
+                listMode.setTitle(R.string.menu_normal_mode);
+            } else {
+                listMode.setTitle(R.string.menu_list_mode);
+            }
+        }
+
+        // 控制提醒/删除提醒菜单项的显隐（与原有逻辑一致）
+        if (mWorkingNote.hasClockAlert()) {
+            if (menu.findItem(R.id.menu_alert) != null) {
+                menu.findItem(R.id.menu_alert).setVisible(false);
+            }
+            if (menu.findItem(R.id.menu_delete_remind) != null) {
+                menu.findItem(R.id.menu_delete_remind).setVisible(true);
+            }
+        } else {
+            if (menu.findItem(R.id.menu_alert) != null) {
+                menu.findItem(R.id.menu_alert).setVisible(true);
+            }
+            if (menu.findItem(R.id.menu_delete_remind) != null) {
+                menu.findItem(R.id.menu_delete_remind).setVisible(false);
+            }
+        }
+
+        // 绑定菜单点击事件，复用原有 onOptionsItemSelected 逻辑，不使用Java8方法引用
+        popupMenu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem item) {
+                // 直接调用原有菜单点击逻辑，确保功能不变
+                return onOptionsItemSelected(item);
+            }
+        });
+
+        // 显示菜单
+        popupMenu.show();
     }
+
 }
