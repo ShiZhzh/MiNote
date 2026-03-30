@@ -288,18 +288,36 @@ public class BackupUtils {
             }
         }
 
+        /**
+         * 执行文本导出操作
+         * <p>
+         * 主要导出流程：
+         * 1. 检查外部存储是否可用
+         * 2. 创建输出文件并获取打印流
+         * 3. 导出所有非垃圾文件夹和通话记录文件夹中的笔记
+         * 4. 导出所有根目录下的笔记（没有父文件夹的笔记）
+         * 5. 关闭资源并返回导出状态
+         * </p>
+         * 
+         * @return 导出状态，参见STATE_*常量
+         */
         public int exportToText() {
+            // 检查外部存储是否可用
             if (!externalStorageAvailable()) {
                 Log.d(TAG, "Media was not mounted");
                 return STATE_SD_CARD_UNMOUONTED;
             }
 
+            // 获取输出打印流
             PrintStream ps = getExportToTextPrintStream();
             if (ps == null) {
                 Log.e(TAG, "get print stream error");
                 return STATE_SYSTEM_ERROR;
             }
 
+            // 查询所有需要导出的文件夹：
+            // 1. 类型为文件夹且不是垃圾文件夹
+            // 2. 或者是通话记录文件夹
             Cursor folderCursor = mContext.getContentResolver().query(
                     Notes.CONTENT_NOTE_URI,
                     NOTE_PROJECTION,
@@ -311,14 +329,17 @@ public class BackupUtils {
                 if (folderCursor.moveToFirst()) {
                     do {
                         String folderName = "";
+                        // 判断是否为通话记录文件夹，使用对应的资源名称
                         if(folderCursor.getLong(NOTE_COLUMN_ID) == Notes.ID_CALL_RECORD_FOLDER) {
                             folderName = mContext.getString(R.string.call_record_folder_name);
                         } else {
                             folderName = folderCursor.getString(NOTE_COLUMN_SNIPPET);
                         }
+                        // 写入文件夹名称（如果不为空）
                         if (!TextUtils.isEmpty(folderName)) {
                             ps.println(String.format(getFormat(FORMAT_FOLDER_NAME), folderName));
                         }
+                        // 导出该文件夹中的所有笔记
                         String folderId = folderCursor.getString(NOTE_COLUMN_ID);
                         exportFolderToText(folderId, ps);
                     } while (folderCursor.moveToNext());
@@ -326,6 +347,7 @@ public class BackupUtils {
                 folderCursor.close();
             }
 
+            // 查询所有根目录下的笔记（没有父文件夹的笔记）
             Cursor noteCursor = mContext.getContentResolver().query(
                     Notes.CONTENT_NOTE_URI,
                     NOTE_PROJECTION,
@@ -335,30 +357,47 @@ public class BackupUtils {
             if (noteCursor != null) {
                 if (noteCursor.moveToFirst()) {
                     do {
+                        // 写入笔记的修改日期
                         ps.println(String.format(getFormat(FORMAT_NOTE_DATE), DateFormat.format(
                                 mContext.getString(R.string.format_datetime_mdhm),
                                 noteCursor.getLong(NOTE_COLUMN_MODIFIED_DATE))));
+                        // 导出该笔记的内容
                         String noteId = noteCursor.getString(NOTE_COLUMN_ID);
                         exportNoteToText(noteId, ps);
                     } while (noteCursor.moveToNext());
                 }
                 noteCursor.close();
             }
+            
+            // 关闭输出流
             ps.close();
 
             return STATE_SUCCESS;
         }
 
+        /**
+         * 获取文本导出的打印流
+         * <p>
+         * 创建导出文件并返回对应的PrintStream，用于写入导出的文本内容。
+         * 同时更新导出的文件名和目录信息。
+         * </p>
+         * 
+         * @return 用于写入导出内容的PrintStream，如果创建失败则返回null
+         */
         private PrintStream getExportToTextPrintStream() {
+            // 生成导出文件
             File file = generateExportFile(mContext);
             if (file == null) {
                 Log.e(TAG, "create file to exported failed");
                 return null;
             }
+            
+            // 记录导出的文件名和目录
             mFileName = file.getName();
             mFileDirectory = file.getParentFile().getAbsolutePath();
 
             try {
+                // 创建文件输出流和打印流
                 FileOutputStream fos = new FileOutputStream(file);
                 return new PrintStream(fos);
             } catch (FileNotFoundException e) {
@@ -369,14 +408,28 @@ public class BackupUtils {
     }
 
     // ====================== 修复在这里 ======================
+    /**
+     * 生成导出文件
+     * <p>
+     * 创建用于存储导出文本的文件，文件名包含时间戳以确保唯一性。
+     * 文件保存在设备的Documents目录下，如果该目录不存在则创建。
+     * 如果无法访问Documents目录，则使用应用的外部文件目录。
+     * </p>
+     * 
+     * @param context Android上下文
+     * @return 创建的导出文件，如果创建失败则返回null
+     */
     private static File generateExportFile(Context context) {
         try {
+            // 获取Documents目录，如果不可用则使用应用的外部文件目录
             File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
             if (dir == null) dir = context.getExternalFilesDir(null);
 
+            // 生成包含时间戳的文件名：notes_yyyyMMdd_HHmmss.txt
             String fileName = "notes_" + DateFormat.format("yyyyMMdd_HHmmss", System.currentTimeMillis()) + ".txt";
             File file = new File(dir, fileName);
 
+            // 确保目录和文件存在
             if (!dir.exists()) dir.mkdirs();
             if (!file.exists()) file.createNewFile();
 
