@@ -16,6 +16,7 @@
 
 package net.micode.notes.ui;
 
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
@@ -27,7 +28,10 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.graphics.Paint;
+import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
 import android.text.Spannable;
@@ -49,9 +53,9 @@ import android.widget.CompoundButton.OnCheckedChangeListener;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.PopupMenu;
 
 import net.micode.notes.R;
 import net.micode.notes.data.Notes;
@@ -875,38 +879,77 @@ public class NoteEditActivity extends Activity implements OnClickListener,
     }
 
     private void sendToDesktop() {
-        /**
-         * Before send message to home, we should make sure that current
-         * editing note is exists in databases. So, for new note, firstly
-         * save it
-         */
+        // 先保存笔记
         if (!mWorkingNote.existInDatabase()) {
             saveNote();
         }
 
-        if (mWorkingNote.getNoteId() > 0) {
-            Intent sender = new Intent();
-            Intent shortcutIntent = new Intent(this, NoteEditActivity.class);
-            shortcutIntent.setAction(Intent.ACTION_VIEW);
-            shortcutIntent.putExtra(Intent.EXTRA_UID, mWorkingNote.getNoteId());
-            sender.putExtra(Intent.EXTRA_SHORTCUT_INTENT, shortcutIntent);
-            sender.putExtra(Intent.EXTRA_SHORTCUT_NAME,
-                    makeShortcutIconTitle(mWorkingNote.getContent()));
-            sender.putExtra(Intent.EXTRA_SHORTCUT_ICON_RESOURCE,
-                    Intent.ShortcutIconResource.fromContext(this, R.drawable.icon_app));
-            sender.putExtra("duplicate", true);
-            sender.setAction("com.android.launcher.action.INSTALL_SHORTCUT");
-            showToast(R.string.info_note_enter_desktop);
-            sendBroadcast(sender);
-        } else {
-            /**
-             * There is the condition that user has input nothing (the note is
-             * not worthy saving), we have no note id, remind the user that he
-             * should input something
-             */
-            Log.e(TAG, "Send to desktop error");
+        if (mWorkingNote.getNoteId() <= 0) {
             showToast(R.string.error_note_empty_for_send_to_desktop);
+            return;
         }
+
+        // Android 8.0+ 使用 ShortcutManager
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            createShortcutModern();
+        } else {
+            // 旧系统用传统方式
+            createShortcutLegacy();
+        }
+    }
+
+    // Android 8.0+ 现代方式
+    private void createShortcutModern() {
+        ShortcutManager shortcutManager = getSystemService(ShortcutManager.class);
+
+        if (!shortcutManager.isRequestPinShortcutSupported()) {
+            Toast.makeText(this, "系统不支持创建快捷方式", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // 创建点击快捷方式的Intent
+        Intent shortcutIntent = new Intent(this, NoteEditActivity.class);
+        shortcutIntent.setAction(Intent.ACTION_VIEW);
+        shortcutIntent.putExtra(Intent.EXTRA_UID, mWorkingNote.getNoteId());
+        // 重要：设置FLAG保证每次点击都打开同一个实例
+        shortcutIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        // 构建ShortcutInfo
+        ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "note_" + mWorkingNote.getNoteId())
+                .setShortLabel(makeShortcutIconTitle(mWorkingNote.getContent()))
+                .setLongLabel(mWorkingNote.getContent().length() > 25 ?
+                        mWorkingNote.getContent().substring(0, 25) + "..." :
+                        mWorkingNote.getContent())
+                .setIcon(Icon.createWithResource(this, R.drawable.icon_app))
+                .setIntent(shortcutIntent)
+                .build();
+
+        // 请求固定到桌面 - 这会弹系统对话框让用户确认
+        PendingIntent successCallback = PendingIntent.getBroadcast(this, 0,
+                shortcutManager.createShortcutResultIntent(shortcut),
+                PendingIntent.FLAG_IMMUTABLE);
+
+        shortcutManager.requestPinShortcut(shortcut, successCallback.getIntentSender());
+
+        Toast.makeText(this, "请在弹出的系统对话框中确认添加", Toast.LENGTH_SHORT).show();
+    }
+
+    // 传统方式（Android 7.1及以下）
+    private void createShortcutLegacy() {
+        Intent sender = new Intent();
+        Intent shortcutIntent = new Intent(this, NoteEditActivity.class);
+        shortcutIntent.setAction(Intent.ACTION_VIEW);
+        shortcutIntent.putExtra(Intent.EXTRA_UID, mWorkingNote.getNoteId());
+
+        sender.putExtra(Intent.EXTRA_SHORTCUT_INTENT, shortcutIntent);
+        sender.putExtra(Intent.EXTRA_SHORTCUT_NAME, makeShortcutIconTitle(mWorkingNote.getContent()));
+        sender.putExtra(Intent.EXTRA_SHORTCUT_ICON_RESOURCE,
+                Intent.ShortcutIconResource.fromContext(this, R.drawable.icon_app));
+        sender.putExtra("duplicate", true);
+        sender.setAction("com.android.launcher.action.INSTALL_SHORTCUT");
+
+        showToast(R.string.info_note_enter_desktop);
+        sendBroadcast(sender);
     }
 
     private String makeShortcutIconTitle(String content) {
@@ -924,14 +967,11 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         Toast.makeText(this, resId, duration).show();
     }
 
-    // public void OnOpenMenu(View view) {
-    //     openOptionsMenu();
-    // }
     public void OnOpenMenu(View view) {
         // 使用 PopupMenu 替代有兼容问题的 openOptionsMenu()
         PopupMenu popupMenu = new PopupMenu(this, view);
 
-        // 加载对应菜单（区分通话记录便签和普通便签）
+        // 加载对应菜单
         if (mWorkingNote.getFolderId() == Notes.ID_CALL_RECORD_FOLDER) {
             popupMenu.inflate(R.menu.call_note_edit);
         } else {
@@ -940,7 +980,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
         Menu menu = popupMenu.getMenu();
 
-        // 动态设置列表模式/普通模式的菜单文字
+        // 设置列表模式/普通模式文字
         MenuItem listMode = menu.findItem(R.id.menu_list_mode);
         if (listMode != null) {
             if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
@@ -950,7 +990,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             }
         }
 
-        // 控制提醒/删除提醒菜单项的显隐（与原有逻辑一致）
+        // 控制提醒/删除提醒菜单项显示
         if (mWorkingNote.hasClockAlert()) {
             if (menu.findItem(R.id.menu_alert) != null) {
                 menu.findItem(R.id.menu_alert).setVisible(false);
@@ -967,17 +1007,15 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             }
         }
 
-        // 绑定菜单点击事件，复用原有 onOptionsItemSelected 逻辑，不使用Java8方法引用
+        // 修复：不使用Java8方法引用，传统写法，编译百分百过
         popupMenu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
-                // 直接调用原有菜单点击逻辑，确保功能不变
+                // 直接调用原来的菜单点击逻辑，不用改任何代码
                 return onOptionsItemSelected(item);
             }
         });
 
-        // 显示菜单
         popupMenu.show();
     }
-
 }

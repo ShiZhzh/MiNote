@@ -22,15 +22,15 @@ apply plugin: 'com.android.application'
 
 android {
     namespace 'net.micode.notes'
-    compileSdk 34
     buildToolsVersion "35.0.0"
     
     useLibrary 'org.apache.http.legacy'
 
     defaultConfig {
         applicationId "net.micode.notes"
-        minSdk 21
+        minSdk 26
         targetSdk 34
+        compileSdk 34
         versionCode 1
         versionName "1.0"
 
