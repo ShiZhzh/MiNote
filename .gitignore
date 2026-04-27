@@ -41,3 +41,4 @@ app/release/
 .bin
 /.gradle/buildOutputCleanup/
 /.gradle/
+.gradle/
